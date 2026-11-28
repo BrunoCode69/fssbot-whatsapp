@@ -7,7 +7,7 @@ import Chat from "../modules/chat/Chat";
  */
 export default class ReactionMessage extends Message {
   /** O tipo da mensagem é sempre MessageType.Reaction. */
-  public readonly type = MessageType.Reaction;
+  public override readonly type = MessageType.Reaction;
 
   /**
    * Cria uma nova instância de ReactionMessage.
@@ -35,13 +35,13 @@ export default class ReactionMessage extends Message {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -52,7 +52,7 @@ export default class ReactionMessage extends Message {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de ReactionMessage.
    */
-  public static fromJSON(data: any): ReactionMessage {
+  public static override fromJSON(data: any): ReactionMessage {
     return Message.fix(!data || typeof data != "object" ? new ReactionMessage() : injectJSON(data, new ReactionMessage()));
   }
 
@@ -61,7 +61,7 @@ export default class ReactionMessage extends Message {
    * @param message - O objeto a ser verificado como uma instância de ReactionMessage.
    * @returns `true` se o objeto for uma instância válida de ReactionMessage, caso contrário, `false`.
    */
-  public static isValid(message: any): message is ReactionMessage {
+  public static override isValid(message: any): message is ReactionMessage {
     return Message.isValid(message) && message?.type == MessageType.Reaction;
   }
 }

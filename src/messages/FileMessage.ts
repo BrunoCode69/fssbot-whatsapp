@@ -1,11 +1,11 @@
-import MediaMessage, { Media } from "./MediaMessage";
+import MediaMessage, { type Media } from "./MediaMessage";
 import { injectJSON } from "../utils/Generic";
 import { MessageType } from "./Message";
 import Chat from "../modules/chat/Chat";
 
 export default class FileMessage extends MediaMessage {
   /** O tipo da mensagem é sempre MessageType.File. */
-  public readonly type = MessageType.File;
+  public override readonly type = MessageType.File;
 
   /**
    * Cria uma nova instância de FileMessage.
@@ -31,13 +31,13 @@ export default class FileMessage extends MediaMessage {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -48,7 +48,7 @@ export default class FileMessage extends MediaMessage {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de FileMessage.
    */
-  public static fromJSON(data: any): FileMessage {
+  public static override fromJSON(data: any): FileMessage {
     return MediaMessage.fromMediaJSON(data, new FileMessage());
   }
 
@@ -57,7 +57,7 @@ export default class FileMessage extends MediaMessage {
    * @param message - O objeto a ser verificado como uma instância de FileMessage.
    * @returns Verdadeiro se o objeto for uma instância válida de FileMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is FileMessage {
+  public static override isValid(message: any): message is FileMessage {
     return MediaMessage.isValid(message) && message?.type == MessageType.File;
   }
 }

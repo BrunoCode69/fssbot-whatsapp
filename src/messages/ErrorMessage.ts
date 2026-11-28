@@ -7,7 +7,7 @@ import Chat from "../modules/chat/Chat";
  */
 export default class ErrorMessage extends Message {
   /** O tipo da mensagem é sempre MessageType.Error. */
-  public readonly type = MessageType.Error;
+  public override readonly type = MessageType.Error;
 
   /** O erro da mensagem */
   public error: Error;
@@ -30,13 +30,13 @@ export default class ErrorMessage extends Message {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -47,7 +47,7 @@ export default class ErrorMessage extends Message {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de ErrorMessage.
    */
-  public static fromJSON(data: any): ErrorMessage {
+  public static override fromJSON(data: any): ErrorMessage {
     return Message.fix(!data || typeof data != "object" ? new ErrorMessage() : injectJSON(data, new ErrorMessage()));
   }
 
@@ -56,7 +56,7 @@ export default class ErrorMessage extends Message {
    * @param message - O objeto a ser verificado como uma instância de ErrorMessage.
    * @returns Verdadeiro se o objeto for uma instância válida de ErrorMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is ErrorMessage {
+  public static override isValid(message: any): message is ErrorMessage {
     return Message.isValid(message) && message?.type == MessageType.Error;
   }
 }

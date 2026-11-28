@@ -4,7 +4,7 @@ import Long from 'long';
 import Message, { MessagePlataform, MessageStatus, MessageType } from '../messages/Message';
 import PollMessage, { PollAction, type PollOption } from '../messages/PollMessage';
 import ListMessage, { ListType } from '../messages/ListMessage';
-import MediaMessage, { Media } from '../messages/MediaMessage';
+import MediaMessage, { type Media } from '../messages/MediaMessage';
 import PollUpdateMessage from '../messages/PollUpdateMessage';
 import LocationMessage from '../messages/LocationMessage';
 import ReactionMessage from '../messages/ReactionMessage';
@@ -328,8 +328,8 @@ export default class ConvertWAMessage {
       } else {
         if (selectedOptionNames.length) {
           pollUpdate.action = PollAction.Add;
-          pollUpdate.text = selectedOptionNames[0];
-          pollUpdate.selected = selectedOptionNames[0];
+          pollUpdate.text = selectedOptionNames[0]!;
+          pollUpdate.selected = selectedOptionNames[0]!;
         }
       }
 

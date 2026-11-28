@@ -4,7 +4,7 @@ import { copyFile, writeFile } from 'fs/promises';
 import ChatNotDefinedError from '../errors/ChatNotDefinedError';
 
 import { DEFAULT_CONNECTION_CONFIG } from '../configs/Defaults';
-import ConnectionConfig from '../configs/ConnectionConfig';
+import type ConnectionConfig from '../configs/ConnectionConfig';
 
 import Message, { MessageStatus, MessageType } from '../messages/Message';
 import ErrorMessage from '../messages/ErrorMessage';
@@ -15,13 +15,13 @@ import ChatStatus from '../modules/chat/ChatStatus';
 import Chat from '../modules/chat/Chat';
 import User from '../modules/user/User';
 
-import ClientEvents, { ClientEventsMap } from './ClientEvents';
-import IAuth from './IAuth';
-import IClient from './IClient';
+import ClientEvents, { type ClientEventsMap } from './ClientEvents';
+import type IAuth from './IAuth';
+import type IClient from './IClient';
 import ClientFunctionHandler from './ClientFunctionHandler';
 
 import { BotStatus } from '../bot/BotStatus';
-import IBot from '../bot/IBot';
+import type IBot from '../bot/IBot';
 import BotBase from '../bot/BotBase';
 
 import { sleep, getError } from '../utils/Generic';
@@ -39,7 +39,7 @@ import Call from '../models/Call';
 export default class Client<Bot extends IBot = IBot>
   extends ClientEvents
 {
-  public funcHandler = new ClientFunctionHandler(this, {
+  public funcHandler: ClientFunctionHandler<Bot, any> = new ClientFunctionHandler(this as any, {
     bot: [],
     chat: [],
     user: [],
@@ -117,7 +117,7 @@ export default class Client<Bot extends IBot = IBot>
           error: err instanceof Error ? err.message : String(err),
           stack: err instanceof Error ? err.stack : undefined,
         });
-        this.emit('message', new ErrorMessage(message.chat, err));
+        this.emit('message', new ErrorMessage(message.chat, err as Error));
       }
     });
 
@@ -1201,7 +1201,7 @@ export default class Client<Bot extends IBot = IBot>
   public async getChatJoinRequests(chat: Chat | string) {
     const requests = await this.funcHandler.exec('chat', this.feature('getChatJoinRequests'), this.linkChat(chat));
 
-    return (requests || []).map((request) => ({ ...request, user: this.linkUser(request.user) }));
+    return (requests || []).map((request: any) => ({ ...request, user: this.linkUser(request.user) }));
   }
 
   /** Aprova pedidos de entrada. Retorna os IDs aprovados. */
@@ -1597,16 +1597,16 @@ export default class Client<Bot extends IBot = IBot>
   public static getClients(): Record<string, Client<IBot>> {
     if (
       !('rompot-clients' in global) ||
-      typeof global['rompot-clients'] != 'object'
+      typeof (global as any)['rompot-clients'] != 'object'
     ) {
-      global['rompot-clients'] = {};
+      (global as any)['rompot-clients'] = {};
     }
 
-    return global['rompot-clients'];
+    return (global as any)['rompot-clients'];
   }
 
   public static saveClients(clients: Record<string, Client<IBot>>): void {
-    global['rompot-clients'] = clients;
+    (global as any)['rompot-clients'] = clients;
   }
 
   public static getClient(id: string): Client<IBot> {
@@ -1622,12 +1622,12 @@ export default class Client<Bot extends IBot = IBot>
   public static saveClient(client: Client<IBot>): void {
     if (
       !('rompot-clients' in global) ||
-      typeof global['rompot-clients'] != 'object'
+      typeof (global as any)['rompot-clients'] != 'object'
     ) {
-      global['rompot-clients'] = {};
+      (global as any)['rompot-clients'] = {};
     }
 
-    global['rompot-clients'][client.id] = client;
+    (global as any)['rompot-clients'][client.id] = client;
   }
 
   public static generateId(): string {

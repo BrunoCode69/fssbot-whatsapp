@@ -1,5 +1,5 @@
-import IClient from '../client/IClient';
-import IBot from '../bot/IBot';
+import type IClient from '../client/IClient';
+import type IBot from '../bot/IBot';
 
 export namespace ClientUtils {
   /** Gera um id único */
@@ -14,12 +14,12 @@ export namespace ClientUtils {
   export function getClients(): Record<string, IClient<IBot>> {
     if (
       !('rompot-clients' in global) ||
-      typeof global['rompot-clients'] != 'object'
+      typeof (global as any)['rompot-clients'] != 'object'
     ) {
-      global['rompot-clients'] = {};
+      (global as any)['rompot-clients'] = {};
     }
 
-    return global['rompot-clients'];
+    return (global as any)['rompot-clients'];
   }
 
   /**
@@ -27,7 +27,7 @@ export namespace ClientUtils {
    * @param clients - Clientes que serão definidios.
    */
   export function saveClients(clients: Record<string, IClient<IBot>>): void {
-    global['rompot-clients'] = clients;
+    (global as any)['rompot-clients'] = clients;
   }
 
   /**
@@ -43,8 +43,8 @@ export namespace ClientUtils {
     }
 
     if (
-      global['default-rompot-worker'] ||
-      global['rompot-cluster-save']?.worker
+      (global as any)['default-rompot-worker'] ||
+      (global as any)['rompot-cluster-save']?.worker
     ) {
       return ClientUtils.getClient(id);
     }
@@ -59,11 +59,11 @@ export namespace ClientUtils {
   export function saveClient(client: IClient<IBot>): void {
     if (
       !('rompot-clients' in global) ||
-      typeof global['rompot-clients'] != 'object'
+      typeof (global as any)['rompot-clients'] != 'object'
     ) {
-      global['rompot-clients'] = {};
+      (global as any)['rompot-clients'] = {};
     }
 
-    global['rompot-clients'][client.id] = client;
+    (global as any)['rompot-clients'][client.id] = client;
   }
 }

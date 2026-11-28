@@ -4,7 +4,7 @@ import type ChatAction from '../modules/chat/ChatAction';
 
 import EventEmitter from 'events';
 
-import { ConnectionType } from './ConnectionType';
+import type { ConnectionType } from './ConnectionType';
 import Call, { CallStatus } from '../models/Call';
 
 import User from '../modules/user/User';

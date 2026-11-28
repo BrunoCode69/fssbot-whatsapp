@@ -1,13 +1,13 @@
-import MediaMessage, { Media } from "./MediaMessage";
+import MediaMessage, { type Media } from "./MediaMessage";
 import { injectJSON } from "../utils/Generic";
 import { MessageType } from "./Message";
 import Chat from "../modules/chat/Chat";
 
 export default class AudioMessage extends MediaMessage {
   /** O tipo da mensagem é sempre MessageType.Audio. */
-  public readonly type = MessageType.Audio;
+  public override readonly type = MessageType.Audio;
   /** O tipo MIME da mensagem de áudio (padrão é "audio/mp4"). */
-  public mimetype: string = "audio/mp4";
+  public override mimetype: string = "audio/mp4";
   /** É uma mensagem de audio gravada */
   public isPTT: boolean = false;
   /** Duração do audio */
@@ -37,13 +37,13 @@ export default class AudioMessage extends MediaMessage {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -54,7 +54,7 @@ export default class AudioMessage extends MediaMessage {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de AudioMessage.
    */
-  public static fromJSON(data: any): AudioMessage {
+  public static override fromJSON(data: any): AudioMessage {
     return MediaMessage.fromMediaJSON(data, new AudioMessage());
   }
 
@@ -63,7 +63,7 @@ export default class AudioMessage extends MediaMessage {
    * @param message - O objeto a ser verificado como uma instância de AudioMessage.
    * @returns Verdadeiro se o objeto for uma instância válida de AudioMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is AudioMessage {
+  public static override isValid(message: any): message is AudioMessage {
     return MediaMessage.isValid(message) && message?.type == MessageType.Audio;
   }
 }

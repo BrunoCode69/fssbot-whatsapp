@@ -372,7 +372,7 @@ export default class ConfigWAEvents {
           });
 
           this.wa.emit('group-update', {
-            action: changeKeys[0],
+            action: changeKeys[0]!,
             changes,
             chat,
             fromUser,

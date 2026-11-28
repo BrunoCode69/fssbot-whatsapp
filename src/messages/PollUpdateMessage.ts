@@ -1,4 +1,4 @@
-import PollMessage, { PollAction, PollOption } from "./PollMessage";
+import PollMessage, { PollAction, type PollOption } from "./PollMessage";
 import { injectJSON } from "../utils/Generic";
 import { MessageType } from "./Message";
 import Chat from "../modules/chat/Chat";
@@ -8,13 +8,13 @@ import Chat from "../modules/chat/Chat";
  */
 export default class PollUpdateMessage extends PollMessage {
   /** O tipo da mensagem é MessageType.PollUpdate. */
-  public readonly type = MessageType.PollUpdate;
+  public override readonly type = MessageType.PollUpdate;
 
   /**
    * Ação relacionada à mensagem de atualização de enquete.
    * Pode ser PollAction.Add ou PollAction.Remove, padrão é PollAction.Add.
    */
-  public action: PollAction = PollAction.Add;
+  public override action: PollAction = PollAction.Add;
 
   /**
    * Cria uma nova instância de PollUpdateMessage.
@@ -33,13 +33,13 @@ export default class PollUpdateMessage extends PollMessage {
    * Serializa a mensagem de atualização de enquete em um objeto JSON.
    * @returns O objeto JSON representando a mensagem de atualização de enquete.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -50,7 +50,7 @@ export default class PollUpdateMessage extends PollMessage {
    * @param message - O objeto JSON a ser desserializado.
    * @returns Uma instância de PollUpdateMessage.
    */
-  public static fromJSON(message: any): PollUpdateMessage {
+  public static override fromJSON(message: any): PollUpdateMessage {
     if (!message || typeof message != "object") {
       return new PollUpdateMessage();
     }
@@ -68,7 +68,7 @@ export default class PollUpdateMessage extends PollMessage {
    * @param message - O objeto a ser verificado como uma instância de PollUpdateMessage.
    * @returns `true` se o objeto for uma instância válida de PollUpdateMessage, caso contrário, `false`.
    */
-  public static isValid(message: any): message is PollUpdateMessage {
+  public static override isValid(message: any): message is PollUpdateMessage {
     return PollMessage.isValid(message) && message?.type == MessageType.PollUpdate;
   }
 }

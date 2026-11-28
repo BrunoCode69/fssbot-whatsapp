@@ -15,7 +15,7 @@ const MEDIA_OPTIONAL_KEYS = ['size', 'width', 'height'];
 
 export default class MediaMessage extends Message {
   /** O tipo de mensagem é Media. */
-  public readonly type: MessageType = MessageType.Media;
+  public override readonly type: MessageType = MessageType.Media;
   /** O tipo MIME da mídia (por padrão, application/octet-stream). */
   public mimetype: string = 'application/octet-stream';
   /** O arquivo de mídia, que pode ser um objeto Media, Buffer ou uma string. */
@@ -84,13 +84,13 @@ export default class MediaMessage extends Message {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == 'toJSON') continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -101,7 +101,7 @@ export default class MediaMessage extends Message {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de MediaMessage.
    */
-  public static fromJSON(data: any): MediaMessage {
+  public static override fromJSON(data: any): MediaMessage {
     return MediaMessage.fromMediaJSON(data, new MediaMessage());
   }
 
@@ -132,7 +132,7 @@ export default class MediaMessage extends Message {
    * @param message - O objeto a ser verificado.
    * @returns Verdadeiro se o objeto for uma instância válida de MediaMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is MediaMessage {
+  public static override isValid(message: any): message is MediaMessage {
     return (
       typeof message === 'object' &&
       Object.keys(new MediaMessage())

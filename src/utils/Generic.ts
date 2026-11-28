@@ -1,3 +1,4 @@
+import pkg from "../../package.json";
 import { readdirSync, statSync } from 'fs';
 import { parse, resolve } from 'path';
 import { Transform } from 'stream';
@@ -126,7 +127,7 @@ export function injectJSON<T extends ObjectJSON>(
 /** Retorna a versão do Rompot */
 export function getRompotVersion(): string {
   try {
-    return require('../../package.json')?.version || '2.3.0';
+    return pkg?.version || '2.3.0';
   } catch {
     return '2.3.0';
   }

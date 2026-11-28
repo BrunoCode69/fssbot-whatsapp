@@ -47,7 +47,7 @@ export interface List {
  */
 export default class ListMessage extends Message {
   /** O tipo da mensagem é MessageType.List */
-  public readonly type: MessageType.List = MessageType.List;
+  public override readonly type: MessageType.List = MessageType.List;
 
   /** Lista de seções */
   public list: List[] = [];
@@ -130,7 +130,7 @@ export default class ListMessage extends Message {
       throw new Error(`Category index ${categoryIndex} is out of bounds`);
     }
 
-    this.list[categoryIndex].items.push({
+    this.list[categoryIndex]!.items.push({
       id: id || `${Date.now()}-${Math.random()}`,
       title,
       description,
@@ -150,7 +150,7 @@ export default class ListMessage extends Message {
       throw new Error(`Category index ${categoryIndex} is out of bounds`);
     }
 
-    this.list[categoryIndex].items = this.list[categoryIndex].items.filter(
+    this.list[categoryIndex]!.items = this.list[categoryIndex]!.items.filter(
       (i) => i.id !== item.id
     );
 
@@ -206,13 +206,13 @@ export default class ListMessage extends Message {
    * Serializa a mensagem em um objeto JSON.
    * @returns O objeto JSON representando a mensagem.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -223,7 +223,7 @@ export default class ListMessage extends Message {
    * @param message - O objeto JSON a ser desserializado.
    * @returns Uma instância de ListMessage.
    */
-  public static fromJSON(message: any): ListMessage {
+  public static override fromJSON(message: any): ListMessage {
     if (!message || typeof message != "object") {
       return new ListMessage();
     }
@@ -245,7 +245,7 @@ export default class ListMessage extends Message {
    * @param message - O objeto a ser verificado.
    * @returns `true` se for uma instância válida de ListMessage.
    */
-  public static isValid(message: any): message is ListMessage {
+  public static override isValid(message: any): message is ListMessage {
     return Message.isValid(message) && message?.type == MessageType.List;
   }
 }

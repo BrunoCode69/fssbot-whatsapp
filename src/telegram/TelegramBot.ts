@@ -1,6 +1,6 @@
 import TelegramBotAPI from 'node-telegram-bot-api';
 
-import IAuth from '../client/IAuth';
+import type IAuth from '../client/IAuth';
 
 import ChatStatus from '../modules/chat/ChatStatus';
 import ChatType from '../modules/chat/ChatType';
@@ -9,10 +9,10 @@ import User from '../modules/user/User';
 
 import { BotStatus } from '../bot/BotStatus';
 import BotEvents from '../bot/BotEvents';
-import IBot from '../bot/IBot';
+import type IBot from '../bot/IBot';
 
 import ReactionMessage from '../messages/ReactionMessage';
-import { Media } from '../messages/MediaMessage';
+import type { Media } from '../messages/MediaMessage';
 import Message from '../messages/Message';
 
 import TelegramSendingController from './TelegramSendingController';
@@ -299,10 +299,10 @@ export default class TelegramBot extends BotEvents implements IBot {
     if (chatData != null) {
       chat = Object.keys(chat).reduce(
         (data, key) => {
-          if (chat[key] == undefined || chat[key] == null) return data;
-          if (verifyIsEquals(chat[key], chatData[key])) return data;
+          if ((chat as any)[key] == undefined || (chat as any)[key] == null) return data;
+          if (verifyIsEquals((chat as any)[key], (chatData as any)[key])) return data;
 
-          return { ...data, [key]: chat[key] };
+          return { ...data, [key]: (chat as any)[key] };
         },
         { id: chat.id },
       );
@@ -496,10 +496,10 @@ export default class TelegramBot extends BotEvents implements IBot {
     if (userData != null) {
       user = Object.keys(user).reduce(
         (data, key) => {
-          if (user[key] == undefined || user[key] == null) return data;
-          if (verifyIsEquals(user[key], userData[key])) return data;
+          if ((user as any)[key] == undefined || (user as any)[key] == null) return data;
+          if (verifyIsEquals((user as any)[key], (userData as any)[key])) return data;
 
-          return { ...data, [key]: user[key] };
+          return { ...data, [key]: (user as any)[key] };
         },
         { id: user.id },
       );

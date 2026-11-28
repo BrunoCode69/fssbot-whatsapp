@@ -2,7 +2,7 @@ import { readFile, writeFile, unlink } from "fs/promises";
 import { mkdirSync, readdirSync, statSync } from "fs";
 import { join } from "path";
 
-import IAuth from "../client/IAuth";
+import type IAuth from "../client/IAuth";
 
 export default class TelegramAuth implements IAuth {
   #botToken: string;
@@ -85,7 +85,7 @@ export default class TelegramAuth implements IAuth {
 
   public async listAll(pattern: string = ""): Promise<string[]> {
     try {
-      return readdirSync(this.getSession()).reduce((p, c) => (c.startsWith(pattern) ? [...p, c.replace(".json", "")] : p), []);
+      return readdirSync(this.getSession()).reduce<string[]>((p, c) => (c.startsWith(pattern) ? [...p, c.replace(".json", "")] : p), []);
     } catch (error) {
       return [];
     }

@@ -151,7 +151,7 @@ const MIMETYPE_EXTENSIONS: Record<string, string> = {
 
 /** Extensão (sem ponto) pelo mimetype; '' quando desconhecido. */
 export function getExtensionFromMimetype(mimetype?: string): string {
-  const base = `${mimetype || ''}`.split(';')[0].trim().toLowerCase();
+  const base = `${mimetype || ''}`.split(';')[0]?.trim() || ''.trim().toLowerCase();
   return MIMETYPE_EXTENSIONS[base] || '';
 }
 

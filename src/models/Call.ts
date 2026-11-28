@@ -15,9 +15,9 @@ export enum CallStatus {
 
 export default class Call {
   /** ID do bot associado */
-  public botId: string;
+  public botId: string = "";
   /** ID do cliente associado */
-  public clientId: string;
+  public clientId: string = "";
   /** Chat em que a chamada foi feita */
   public chat: Chat;
   /** Usuário que fez a chamada */
@@ -25,7 +25,7 @@ export default class Call {
   /** Identificador da chamada */
   public id: string;
   /** Timestamp da chamada */
-  public date: Date;
+  public date: Date = new Date();
   /** Status da chamada */
   public status: string;
   /** E uma chamada de video */
@@ -103,7 +103,7 @@ export default class Call {
     for (const key of Object.keys(this)) {
       if (key == 'toJSON') continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));

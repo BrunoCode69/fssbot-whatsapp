@@ -29,7 +29,7 @@ export enum PollAction {
  */
 export default class PollMessage extends Message {
   /** O tipo da mensagem é MessageType.Poll ou MessageType.PollUpdate. */
-  public readonly type: MessageType.Poll | MessageType.PollUpdate = MessageType.Poll;
+  public override readonly type: MessageType.Poll | MessageType.PollUpdate = MessageType.Poll;
 
   /** Mapa de votos por usuário. */
   public votes: { [user: string]: string[] } = {};
@@ -97,13 +97,13 @@ export default class PollMessage extends Message {
    * Serializa a mensagem de enquete em um objeto JSON.
    * @returns O objeto JSON representando a mensagem de enquete.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -114,7 +114,7 @@ export default class PollMessage extends Message {
    * @param message - O objeto JSON a ser desserializado.
    * @returns Uma instância de PollMessage.
    */
-  public static fromJSON(message: any): PollMessage {
+  public static override fromJSON(message: any): PollMessage {
     if (!message || typeof message != "object") {
       return new PollMessage();
     }
@@ -132,7 +132,7 @@ export default class PollMessage extends Message {
    * @param message - O objeto a ser verificado como uma instância de PollMessage.
    * @returns `true` se o objeto for uma instância válida de PollMessage, caso contrário, `false`.
    */
-  public static isValid(message: any): message is PollMessage {
+  public static override isValid(message: any): message is PollMessage {
     const hasMessageShape = Message.isValid(message)
       || (message && typeof message === 'object' && Message.isValid({ ...message, mention: message.mention }));
     return hasMessageShape && (message?.type == MessageType.Poll || message?.type == MessageType.PollUpdate);

@@ -1,10 +1,10 @@
 import { Server, createServer } from 'http';
-import express, { Express } from 'express';
+import express, { type Express } from 'express';
 import bodyParser from 'body-parser';
-import pino, { Logger } from 'pino';
+import pino, { type Logger } from 'pino';
 
-import { BotEventsMap } from './BotEvents';
-import IBot from './IBot';
+import type { BotEventsMap } from './BotEvents';
+import type IBot from './IBot';
 
 import { apiV1 } from '../routes/botServer/routes';
 
@@ -117,7 +117,7 @@ export function generateBotServerBase(
 
     async sendAll(body: ServerRequest.Body) {
       await Promise.all(
-        Object.values(this.webhooks).map(async (webhook: BotWebhook) => {
+        (Object.values(this.webhooks) as BotWebhook[]).map(async (webhook: BotWebhook) => {
           try {
             const exists = await this.pingWebhook(webhook.id);
 

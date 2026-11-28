@@ -1,5 +1,5 @@
-import ConnectionConfig from "./ConnectionConfig";
+import type ConnectionConfig from "./ConnectionConfig";
 
 export * from "./Defaults";
 
-export { ConnectionConfig };
+export { type ConnectionConfig };

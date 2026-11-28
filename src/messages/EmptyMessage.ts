@@ -6,19 +6,19 @@ import { injectJSON } from "../utils/Generic";
  */
 export default class EmptyMessage extends Message {
   /** O tipo da mensagem é sempre MessageType.Empty. */
-  public readonly type = MessageType.Empty;
+  public override readonly type = MessageType.Empty;
 
   /**
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -29,7 +29,7 @@ export default class EmptyMessage extends Message {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de EmptyMessage.
    */
-  public static fromJSON(data: any): EmptyMessage {
+  public static override fromJSON(data: any): EmptyMessage {
     return Message.fix(!data || typeof data != "object" ? new EmptyMessage() : injectJSON(data, new EmptyMessage()));
   }
 
@@ -38,7 +38,7 @@ export default class EmptyMessage extends Message {
    * @param message - O objeto a ser verificado como uma instância de EmptyMessage.
    * @returns Verdadeiro se o objeto for uma instância válida de EmptyMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is EmptyMessage {
+  public static override isValid(message: any): message is EmptyMessage {
     return Message.isValid(message) && message?.type == MessageType.Empty;
   }
 }

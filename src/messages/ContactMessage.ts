@@ -8,7 +8,7 @@ import Chat from "../modules/chat/Chat";
  */
 export default class ContactMessage extends Message {
   /** O tipo da mensagem é sempre MessageType.Contact. */
-  public readonly type = MessageType.Contact;
+  public override readonly type = MessageType.Contact;
 
   /** Lista de contatos associados à mensagem. */
   public contacts: Array<User> = [];
@@ -45,13 +45,13 @@ export default class ContactMessage extends Message {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -62,7 +62,7 @@ export default class ContactMessage extends Message {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de ContactMessage.
    */
-  public static fromJSON(data: any): ContactMessage {
+  public static override fromJSON(data: any): ContactMessage {
     return Message.fix(!data || typeof data != "object" ? new ContactMessage() : injectJSON(data, new ContactMessage()));
   }
 
@@ -71,7 +71,7 @@ export default class ContactMessage extends Message {
    * @param message - O objeto a ser verificado como uma instância de ContactMessage.
    * @returns Verdadeiro se o objeto for uma instância válida de ContactMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is ContactMessage {
+  public static override isValid(message: any): message is ContactMessage {
     return Message.isValid(message) && message?.type == MessageType.Contact;
   }
 }

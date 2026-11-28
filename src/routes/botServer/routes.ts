@@ -1,6 +1,6 @@
 import { Router } from "express";
 
-import { BotServer } from "../../bot/BotServer";
+import type { BotServer } from "../../bot/BotServer";
 
 import setBotServer from "./middlewares/setBotServer";
 

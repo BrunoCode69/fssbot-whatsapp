@@ -1,4 +1,4 @@
-import MediaMessage, { Media } from "./MediaMessage";
+import MediaMessage, { type Media } from "./MediaMessage";
 import { injectJSON } from "../utils/Generic";
 import { MessageType } from "./Message";
 import Chat from "../modules/chat/Chat";
@@ -8,10 +8,10 @@ import Chat from "../modules/chat/Chat";
  */
 export default class StickerMessage extends MediaMessage {
   /** O tipo da mensagem é sempre MessageType.Sticker. */
-  public readonly type = MessageType.Sticker;
+  public override readonly type = MessageType.Sticker;
 
   /** O tipo MIME da figurinha (padrão é "image/webp"). */
-  public mimetype: string = "image/webp";
+  public override mimetype: string = "image/webp";
 
   /** Categorias associadas à figurinha. */
   public categories: string[] = [];
@@ -49,13 +49,13 @@ export default class StickerMessage extends MediaMessage {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -66,7 +66,7 @@ export default class StickerMessage extends MediaMessage {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de StickerMessage.
    */
-  public static fromJSON(data: any): StickerMessage {
+  public static override fromJSON(data: any): StickerMessage {
     return MediaMessage.fromMediaJSON(data, new StickerMessage());
   }
 
@@ -75,7 +75,7 @@ export default class StickerMessage extends MediaMessage {
    * @param message - O objeto a ser verificado como uma instância de StickerMessage.
    * @returns `true` se o objeto for uma instância válida de StickerMessage, caso contrário, `false`.
    */
-  public static isValid(message: any): message is StickerMessage {
+  public static override isValid(message: any): message is StickerMessage {
     return MediaMessage.isValid(message) && message?.type == MessageType.Sticker;
   }
 }

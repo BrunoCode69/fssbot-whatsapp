@@ -20,9 +20,9 @@ import Message, { MessageType } from '../messages/Message';
 import ConvertToWAMessage from './ConvertToWAMessage';
 import makeInMemoryStore from './makeInMemoryStore';
 import ConvertWAMessage from './ConvertWAMessage';
-import { Media } from '../messages/MediaMessage';
+import type { Media } from '../messages/MediaMessage';
 import type { MediaDownloadOptions } from '../utils/MediaUtils';
-import { UserAction, UserEvent } from '../modules/user';
+import { type UserAction, type UserEvent } from '../modules/user';
 import ConfigWAEvents from './ConfigWAEvents';
 import {
   extractAndMapLID,
@@ -33,16 +33,16 @@ import {
   isUserJid,
   normalizeJid,
 } from './ID';
-import { LIDMapper, LIDPNPair } from './LIDMapper';
+import { LIDMapper, type LIDPNPair } from './LIDMapper';
 import { BotStatus } from '../bot/BotStatus';
 import ChatType from '../modules/chat/ChatType';
 import BotEvents from '../bot/BotEvents';
 import { WAStatus } from './WAStatus';
 import ChatStatus from '../modules/chat/ChatStatus';
-import IAuth from '../client/IAuth';
+import type IAuth from '../client/IAuth';
 import User from '../modules/user/User';
 import Chat from '../modules/chat/Chat';
-import IBot from '../bot/IBot';
+import type IBot from '../bot/IBot';
 import Call from '../models/Call';
 
 export type WALogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
@@ -417,7 +417,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
           undefined
         );
       },
-      async cachedGroupMetadata(jid) {
+      async cachedGroupMetadata(jid: string) {
         return waBot.groupMetadataCache.get<GroupMetadata>(jid);
       },
       ...config,
@@ -602,7 +602,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
       this.pendingRecordWrites.delete(key);
     }
 
-    await Promise.all(keys.map((key) => this.writeRecord(key).catch(() => undefined)));
+    await Promise.all(keys.map((key) => this.writeRecord(key).catch((): any => undefined)));
   }
 
   // ============================================
@@ -744,7 +744,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
       });
 
       if (!this.sock?.authState?.creds?.registered) {
-        await this.sock.waitForConnectionUpdate(async (update) => !!update.qr);
+        await this.sock.waitForConnectionUpdate(async (update: any) => !!update.qr);
 
         const code = await this.sock.requestPairingCode(
           this.auth.botPhoneNumber,
@@ -957,7 +957,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
                 const code = await this.zapo!.auth.requestPairingCode(this.auth.botPhoneNumber!);
                 this.emit('code', code);
               } catch (err) {
-                this.emit('error', err);
+                this.emit('error', err as Error);
               }
             });
           } else {
@@ -971,7 +971,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
           resolve();
         }
       } catch (err) {
-        this.emit('error', err);
+        this.emit('error', err as Error);
         reject(err);
       }
     });
@@ -1051,7 +1051,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
 
       this.sock?.end(reason);
     } catch (err) {
-      this.emit('error', err);
+      this.emit('error', err as Error);
     }
   }
 
@@ -1106,7 +1106,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
             if (metadata.participant) {
               metadata.participants = [
                 ...(metadata.participants || []),
-                ...metadata.participant.map((p) => {
+                ...metadata.participant.map((p: any) => {
                   return {
                     id: p.userJid,
                     isSuperAdmin:
@@ -1208,7 +1208,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
 
       await this.updateUser({ id: user.id || '', ...user });
     } catch (err) {
-      this.emit('error', err);
+      this.emit('error', err as Error);
     }
   }
 
@@ -1398,10 +1398,10 @@ export default class WhatsAppBot extends BotEvents implements IBot {
     if (chatData != null) {
       chat = Object.keys(chat).reduce(
         (data, key) => {
-          if (chat[key] == undefined || chat[key] == null) return data;
-          if (verifyIsEquals(chat[key], chatData[key])) return data;
+          if ((chat as any)[key] == undefined || (chat as any)[key] == null) return data;
+          if (verifyIsEquals((chat as any)[key], (chatData as any)[key])) return data;
 
-          return { ...data, [key]: chat[key] };
+          return { ...data, [key]: (chat as any)[key] };
         },
         { id: chat.id },
       );
@@ -1824,10 +1824,10 @@ export default class WhatsAppBot extends BotEvents implements IBot {
     if (userData != null) {
       user = Object.keys(user).reduce(
         (data, key) => {
-          if (user[key] == undefined || user[key] == null) return data;
-          if (verifyIsEquals(user[key], userData[key])) return data;
+          if ((user as any)[key] == undefined || (user as any)[key] == null) return data;
+          if (verifyIsEquals((user as any)[key], (userData as any)[key])) return data;
 
-          return { ...data, [key]: user[key] };
+          return { ...data, [key]: (user as any)[key] };
         },
         { id: user.id },
       );
@@ -2197,7 +2197,7 @@ export default class WhatsAppBot extends BotEvents implements IBot {
         count++;
 
         if (count >= (maxRetryCount || this.config.maxMsgRetryCount || 5)) {
-          this.emit('error', error);
+          this.emit('error', error as Error);
         }
       }
     }

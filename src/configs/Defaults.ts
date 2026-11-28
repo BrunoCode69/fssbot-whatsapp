@@ -1,4 +1,4 @@
-import ConnectionConfig from "./ConnectionConfig";
+import type ConnectionConfig from "./ConnectionConfig";
 
 export const DEFAULT_CONNECTION_CONFIG: ConnectionConfig = {
   disableAutoCommand: false,

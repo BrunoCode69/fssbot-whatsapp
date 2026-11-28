@@ -222,7 +222,7 @@ export default class ConvertToWAMessage {
       fields.height = message.height;
     }
 
-    if (duration > 0) fields.seconds = Math.round(duration);
+    if (duration !== undefined && duration > 0) fields.seconds = Math.round(duration);
 
     return fields;
   }
@@ -330,7 +330,7 @@ export default class ConvertToWAMessage {
         return;
       }
     } catch (err) {
-      this.bot?.emit('error', err);
+      this.bot?.emit('error', err as Error);
     }
 
     this.waMessage = {

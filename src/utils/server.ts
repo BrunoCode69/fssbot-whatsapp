@@ -1,7 +1,7 @@
-import { Response } from 'express';
+import type { Response } from 'express';
 import axios from 'axios';
 
-import { BotServer, BotServerOptions } from '../bot/BotServer';
+import { type BotServer, type BotServerOptions } from '../bot/BotServer';
 
 export namespace ServerRequest {
   export type Request = Express.Request & { botServer: BotServer };

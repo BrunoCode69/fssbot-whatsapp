@@ -627,6 +627,8 @@ export default class DiscordBot extends BotEvents implements IBot {
       ...this.buildGuildMeta(interaction.guild, channel),
       channelId: String(interaction.channelId || ''),
       userTag: String(interaction.user?.tag || interaction.user?.username || ''),
+      userGlobalName: String(interaction.user?.globalName || interaction.user?.username || ''),
+      userIsBot: Boolean(interaction.user?.bot),
       interactionId,
     };
 
@@ -663,7 +665,7 @@ export default class DiscordBot extends BotEvents implements IBot {
       const slashExtra = { ...baseSlashExtra, subcommand, slashOptions: optionsMap };
       this.scheduleAutoDefer(interactionId, interaction, 'reply');
       this.emit('discord-interaction', {
-        interactionId, kind: 'slash', commandName: interaction.commandName, subcommand, options: optionsMap,
+        kind: 'slash', commandName: interaction.commandName, subcommand, options: optionsMap,
         ...guildMeta, chat, user, raw: interaction,
       });
       const ts = Math.floor(interaction.createdTimestamp / 1000);
@@ -695,7 +697,6 @@ export default class DiscordBot extends BotEvents implements IBot {
       });
       this.scheduleAutoDefer(interactionId, interaction, 'update');
       this.emit('discord-interaction', {
-        interactionId,
         kind: 'button',
         customId,
         ...guildMeta,
@@ -731,7 +732,6 @@ export default class DiscordBot extends BotEvents implements IBot {
       });
       this.scheduleAutoDefer(interactionId, interaction, 'update');
       this.emit('discord-interaction', {
-        interactionId,
         kind: 'select',
         customId,
         values,
@@ -751,7 +751,6 @@ export default class DiscordBot extends BotEvents implements IBot {
       }
       this.scheduleAutoDefer(interactionId, interaction, 'modal');
       this.emit('discord-modal', {
-        interactionId,
         modalId: String(interaction.customId || ''),
         fields,
         ...guildMeta,
@@ -819,6 +818,8 @@ export default class DiscordBot extends BotEvents implements IBot {
       ...this.buildGuildMeta(dMsg.guild, dMsg.channel),
       channelId: String(dMsg.channelId || ''),
       userTag: String(dMsg.author?.tag || dMsg.author?.username || ''),
+      userGlobalName: String(dMsg.author?.globalName || dMsg.author?.username || ''),
+      userIsBot: Boolean(dMsg.author?.bot),
       threadId: dMsg.channel?.isThread?.() ? String(dMsg.channelId) : '',
     };
     const timestamp = Math.floor(dMsg.createdTimestamp / 1000);
@@ -911,7 +912,7 @@ export default class DiscordBot extends BotEvents implements IBot {
           sent = await stored.followUp({ ...payload, withResponse: true }).catch(() => stored.editReply(payload));
         } else {
           const res = await stored.reply({ ...payload, withResponse: true });
-          sent = res?.resource?.message ?? await stored.fetchReply().catch(() => null);
+          sent = res?.resource?.message ?? await stored.fetchReply().catch((): any => null);
         }
         const msgId = String(sent?.id || interactionId);
         return new Message(message.chat, payload.content || message.text || '', {
@@ -978,9 +979,9 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   private async fetchSendableChannel(targetId: string): Promise<any> {
     if (!targetId) throw new Error('ID do canal ou usuário Discord não informado.');
-    const ch = await this.discord.channels.fetch(targetId).catch(() => null);
+    const ch = await this.discord.channels.fetch(targetId).catch((): any => null);
     if (ch && typeof (ch as any).send === 'function') return ch;
-    const dUser = await this.discord.users.fetch(targetId).catch(() => null);
+    const dUser = await this.discord.users.fetch(targetId).catch((): any => null);
     if (dUser) return await dUser.createDM();
     throw new Error(`Canal ou usuário Discord não encontrado: ${targetId}`);
   }
@@ -1019,7 +1020,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     }
 
     const channel = await this.fetchSendableChannel(String(message.chat?.id || ''));
-    const dMsg = await channel.messages?.fetch?.(String(message.id || '')).catch(() => null);
+    const dMsg = await channel.messages?.fetch?.(String(message.id || '')).catch((): any => null);
     if (dMsg) {
       await dMsg.edit(payload);
       return;
@@ -1151,7 +1152,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   }
 
   public async getChat(chat: Chat): Promise<Chat | null> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
     if (!ch) return null;
     return this.toRompotChat(ch, ch.guild);
   }
@@ -1165,29 +1166,29 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   public async changeChatStatus(chat: Chat, status: ChatStatus): Promise<void> {
     if (status === ChatStatus.Typing) {
-      const ch = await this.fetchSendableChannel(String(chat.id)).catch(() => null);
+      const ch = await this.fetchSendableChannel(String(chat.id)).catch((): any => null);
       await ch?.sendTyping?.();
     }
   }
 
   public async createChat(_chat: Chat): Promise<void> {}
   public async leaveChat(chat: Chat): Promise<void> {
-    const guild = await this.discord.guilds.fetch(String(chat.id)).catch(() => null);
+    const guild = await this.discord.guilds.fetch(String(chat.id)).catch((): any => null);
     await guild?.leave();
   }
 
   public async getChatName(chat: Chat): Promise<string> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
     return String(ch?.name || ch?.guild?.name || '');
   }
 
   public async setChatName(chat: Chat, name: string): Promise<void> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
     if (ch?.setName) await ch.setName(String(name).slice(0, 100));
   }
 
   public async getChatDescription(chat: Chat): Promise<string> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
     return String(ch?.topic || '');
   }
 
@@ -1203,25 +1204,25 @@ export default class DiscordBot extends BotEvents implements IBot {
   }
 
   public async getChatProfileUrl(chat: Chat): Promise<string> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
     if (ch?.guild?.iconURL) return ch.guild.iconURL({ size: 512 }) || '';
-    const guild = await this.discord.guilds.fetch(String(chat.id)).catch(() => null);
+    const guild = await this.discord.guilds.fetch(String(chat.id)).catch((): any => null);
     return guild?.iconURL({ size: 512 }) || '';
   }
 
   public async setChatProfile(_chat: Chat, _profile: Buffer): Promise<void> {}
 
   public async getChatUsers(chat: Chat): Promise<string[]> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
-    const guild = ch?.guild || await this.discord.guilds.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
+    const guild = ch?.guild || await this.discord.guilds.fetch(String(chat.id)).catch((): any => null);
     if (!guild) return [];
     const members = await guild.members.fetch().catch(() => guild.members.cache);
     return Array.from(members.keys()).map(String);
   }
 
   public async getChatAdmins(chat: Chat): Promise<string[]> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
-    const guild = ch?.guild || await this.discord.guilds.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
+    const guild = ch?.guild || await this.discord.guilds.fetch(String(chat.id)).catch((): any => null);
     if (!guild) return [];
     const members = await guild.members.fetch().catch(() => guild.members.cache);
     return Array.from(members.values())
@@ -1230,8 +1231,8 @@ export default class DiscordBot extends BotEvents implements IBot {
   }
 
   public async getChatLeader(chat: Chat): Promise<string> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
-    const guild = ch?.guild || await this.discord.guilds.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
+    const guild = ch?.guild || await this.discord.guilds.fetch(String(chat.id)).catch((): any => null);
     return String(guild?.ownerId || '');
   }
 
@@ -1242,7 +1243,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   public async joinChat(_code: string): Promise<void> {}
 
   public async getChatInvite(chat: Chat): Promise<string> {
-    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(chat.id)).catch((): any => null);
     if (!ch?.createInvite) return '';
     const invite = await ch.createInvite({ maxAge: 0, maxUses: 0 });
     return invite?.url || '';
@@ -1251,7 +1252,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   public async rejectCall(_call: Call): Promise<void> {}
 
   public async getUser(user: User): Promise<User | null> {
-    const dUser = await this.discord.users.fetch(String(user.id)).catch(() => null);
+    const dUser = await this.discord.users.fetch(String(user.id)).catch((): any => null);
     if (!dUser) return null;
     return this.toRompotUser(dUser);
   }
@@ -1271,7 +1272,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     return Buffer.from(await res.arrayBuffer());
   }
   public async getUserProfileUrl(user: User): Promise<string> {
-    const dUser = await this.discord.users.fetch(String(user.id)).catch(() => null);
+    const dUser = await this.discord.users.fetch(String(user.id)).catch((): any => null);
     return dUser?.displayAvatarURL({ size: 512 }) || '';
   }
   public async setUserProfile(_user: User, _profile: Buffer): Promise<void> {}
@@ -1363,9 +1364,9 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   private async resolveGuild(guildOrChannelId: string): Promise<any> {
     const id = String(guildOrChannelId || '').trim();
-    const direct = await this.discord.guilds.fetch(id).catch(() => null);
+    const direct = await this.discord.guilds.fetch(id).catch((): any => null);
     if (direct) return direct;
-    const ch: any = await this.discord.channels.fetch(id).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(id).catch((): any => null);
     if (ch?.guild) return ch.guild;
     throw new Error(`Servidor Discord não encontrado para ID ${id}`);
   }
@@ -1473,7 +1474,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   }
 
   public async deleteGuildChannel(channelId: string): Promise<void> {
-    const ch: any = await this.discord.channels.fetch(String(channelId)).catch(() => null);
+    const ch: any = await this.discord.channels.fetch(String(channelId)).catch((): any => null);
     if (ch?.delete) await ch.delete();
   }
 
@@ -1553,7 +1554,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   public async isServerAdmin(guildOrChannelId: string, userId: string): Promise<boolean> {
     const guild = await this.resolveGuild(guildOrChannelId);
     if (String(guild.ownerId || '') === String(userId)) return true;
-    const member = await guild.members.fetch(String(userId)).catch(() => null);
+    const member = await guild.members.fetch(String(userId)).catch((): any => null);
     if (!member) return false;
     return Boolean(
       member.permissions?.has(PermissionFlagsBits.Administrator)
@@ -1563,7 +1564,7 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   public async isServerMember(guildOrChannelId: string, userId: string): Promise<boolean> {
     const guild = await this.resolveGuild(guildOrChannelId);
-    const member = await guild.members.fetch(String(userId)).catch(() => null);
+    const member = await guild.members.fetch(String(userId)).catch((): any => null);
     return Boolean(member);
   }
 
@@ -1587,7 +1588,7 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   public async getServerInvite(guildOrChannelId: string): Promise<string> {
     const id = String(guildOrChannelId || '').trim();
-    const directChannel: any = await this.discord.channels.fetch(id).catch(() => null);
+    const directChannel: any = await this.discord.channels.fetch(id).catch((): any => null);
     if (directChannel?.createInvite) {
       const invite = await directChannel.createInvite({ maxAge: 0, maxUses: 0 });
       return invite?.url || '';
@@ -1632,7 +1633,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   } | null> {
     const cleanId = String(userId ?? '').trim().replace(/^<@!?(d+)>$/, '$1');
     if (!cleanId) return null;
-    const dUser: any = await this.discord.users.fetch(cleanId).catch(() => null);
+    const dUser: any = await this.discord.users.fetch(cleanId).catch((): any => null);
     if (!dUser) return null;
     const id = String(dUser.id || cleanId);
     const username = String(dUser.username || '');

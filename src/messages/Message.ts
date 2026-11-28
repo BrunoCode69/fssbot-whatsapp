@@ -110,7 +110,7 @@ export default class Message {
    */
   public inject(data: Partial<Message>) {
     for (const key of Object.keys(data)) {
-      this[key] = data[key];
+      (this as any)[key] = (data as any)[key];
     }
 
     if (data.clientId) {
@@ -196,7 +196,7 @@ export default class Message {
     for (const key of Object.keys(this)) {
       if (key == 'toJSON') continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));

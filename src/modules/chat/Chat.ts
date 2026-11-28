@@ -295,7 +295,7 @@ export default class Chat {
     }
 
     for (const [key, value] of Object.entries(data || {})) {
-      chat[key] = value;
+      (chat as any)[key] = value;
     }
 
     return chat;

@@ -7,7 +7,7 @@ import Chat from "../modules/chat/Chat";
  */
 export default class TextMessage extends Message {
   /** O tipo da mensagem é sempre MessageType.Text. */
-  public readonly type: MessageType.Text = MessageType.Text;
+  public override readonly type: MessageType.Text = MessageType.Text;
 
   /**
    * Cria uma nova instância de TextMessage.
@@ -23,13 +23,13 @@ export default class TextMessage extends Message {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -40,7 +40,7 @@ export default class TextMessage extends Message {
    * @param data - Os dados JSON a serem usados para criar a instância.
    * @returns Uma instância de TextMessage criada a partir dos dados JSON.
    */
-  public static fromJSON(data: any): TextMessage {
+  public static override fromJSON(data: any): TextMessage {
     return Message.fix(!data || typeof data != "object" ? new TextMessage() : injectJSON(data, new TextMessage()));
   }
 
@@ -49,7 +49,7 @@ export default class TextMessage extends Message {
    * @param message - O objeto a ser verificado.
    * @returns Verdadeiro se o objeto for uma instância válida de TextMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is TextMessage {
+  public static override isValid(message: any): message is TextMessage {
     return Message.isValid(message) && message?.type == MessageType.Text;
   }
 }

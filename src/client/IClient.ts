@@ -1,4 +1,4 @@
-import ConnectionConfig from "../configs/ConnectionConfig";
+import type ConnectionConfig from "../configs/ConnectionConfig";
 
 import Message from "../messages/Message";
 import MediaMessage from "../messages/MediaMessage";
@@ -8,11 +8,11 @@ import ChatStatus from "../modules/chat/ChatStatus";
 import Chat from "../modules/chat/Chat";
 import User from "../modules/user/User";
 
-import ClientEvents, { ClientEventsMap } from "./ClientEvents";
+import ClientEvents, { type ClientEventsMap } from "./ClientEvents";
 import ClientFunctionHandler from "./ClientFunctionHandler";
-import IAuth from "./IAuth";
+import type IAuth from "./IAuth";
 
-import IBot from "../bot/IBot";
+import type IBot from "../bot/IBot";
 
 import MessageHandler, { type MessageHandlerConfig } from "../utils/MessageHandler";
 import Call from "../models/Call";

@@ -178,7 +178,7 @@ export default class User {
     }
 
     for (const key of Object.keys(data || {})) {
-      user[key] = data?.[key];
+      (user as any)[key] = (data as any)?.[key];
     }
 
     return user;

@@ -1,5 +1,5 @@
-import IClient from './IClient';
-import IBot from '../bot/IBot';
+import type IClient from './IClient';
+import type IBot from '../bot/IBot';
 
 export default class ClientFunctionHandler<B extends IBot, T extends string> {
   /** Todas funções */

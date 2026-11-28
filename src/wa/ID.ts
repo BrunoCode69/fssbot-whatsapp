@@ -180,7 +180,7 @@ export function getPhoneNumber(id: string): string {
   const normalized = normalizeJid(id);
   if (!isPnJid(normalized)) return '';
 
-  return normalized.split('@')[0].replace(/\D+/g, '');
+  return (normalized.split('@')[0] || '').replace(/\D+/g, '');
 }
 
 /**

@@ -1,14 +1,14 @@
 import ReactionMessage from '../messages/ReactionMessage';
-import { Media } from '../messages/MediaMessage';
+import type { Media } from '../messages/MediaMessage';
 import type { MediaDownloadOptions } from '../utils/MediaUtils';
 import ChatStatus from '../modules/chat/ChatStatus';
 import Message from '../messages/Message';
 import { BotStatus } from './BotStatus';
-import IAuth from '../client/IAuth';
+import type IAuth from '../client/IAuth';
 import BotEvents from './BotEvents';
 import Chat from '../modules/chat/Chat';
 import User from '../modules/user/User';
-import IBot from './IBot';
+import type IBot from './IBot';
 import Call from '../models/Call';
 
 export default class BotBase extends BotEvents implements IBot {

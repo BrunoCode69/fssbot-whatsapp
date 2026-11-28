@@ -41,7 +41,7 @@ export interface Button {
  */
 export default class ButtonMessage extends Message {
   /** O tipo da mensagem é MessageType.Button */
-  public readonly type: MessageType.Button = MessageType.Button;
+  public override readonly type: MessageType.Button = MessageType.Button;
 
   /** Lista de botões da mensagem */
   public buttons: Button[] = [];
@@ -173,13 +173,13 @@ export default class ButtonMessage extends Message {
    * Serializa a mensagem em um objeto JSON.
    * @returns O objeto JSON representando a mensagem.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -190,7 +190,7 @@ export default class ButtonMessage extends Message {
    * @param message - O objeto JSON a ser desserializado.
    * @returns Uma instância de ButtonMessage.
    */
-  public static fromJSON(message: any): ButtonMessage {
+  public static override fromJSON(message: any): ButtonMessage {
     if (!message || typeof message != "object") {
       return new ButtonMessage();
     }
@@ -208,7 +208,7 @@ export default class ButtonMessage extends Message {
    * @param message - O objeto a ser verificado.
    * @returns `true` se for uma instância válida de ButtonMessage.
    */
-  public static isValid(message: any): message is ButtonMessage {
+  public static override isValid(message: any): message is ButtonMessage {
     return Message.isValid(message) && message?.type == MessageType.Button;
   }
 }

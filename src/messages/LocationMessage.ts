@@ -9,7 +9,7 @@ import Chat from "../modules/chat/Chat";
  */
 export default class LocationMessage extends Message {
   /** O tipo da mensagem é sempre MessageType.Location. */
-  public readonly type = MessageType.Location;
+  public override readonly type = MessageType.Location;
 
   /** A latitude da localização. */
   public latitude: number;
@@ -91,13 +91,13 @@ export default class LocationMessage extends Message {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -108,7 +108,7 @@ export default class LocationMessage extends Message {
    * @param data - O objeto JSON a ser desserializado.
    * @returns Uma instância de LocationMessage.
    */
-  public static fromJSON(data: any): LocationMessage {
+  public static override fromJSON(data: any): LocationMessage {
     return Message.fix(!data || typeof data != "object" ? new LocationMessage() : injectJSON(data, new LocationMessage()));
   }
 
@@ -117,7 +117,7 @@ export default class LocationMessage extends Message {
    * @param message - O objeto a ser verificado como uma instância de LocationMessage.
    * @returns Verdadeiro se o objeto for uma instância válida de LocationMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is LocationMessage {
+  public static override isValid(message: any): message is LocationMessage {
     return Message.isValid(message) && message?.type == MessageType.Location;
   }
 }

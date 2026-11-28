@@ -353,7 +353,7 @@ export default class TelegramEvents {
         return await this.telegram.updateChat(data);
       }
     } catch (error) {
-      this.telegram.emit("error", error);
+      this.telegram.emit("error", error as Error);
     }
   }
 
@@ -389,7 +389,7 @@ export default class TelegramEvents {
         }
       }
     } catch (error) {
-      this.telegram.emit("error", error);
+      this.telegram.emit("error", error as Error);
     }
   }
 }

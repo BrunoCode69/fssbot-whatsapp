@@ -7,7 +7,7 @@ import {
   type WaSqliteConnection,
 } from '@zapo-js/store-sqlite';
 
-import IAuth from '../client/IAuth';
+import type IAuth from '../client/IAuth';
 import type { LIDMappingStoreLike, LIDPNPair } from './LIDMapper';
 
 /** Serializador / deserializador JSON com suporte a Buffer. */

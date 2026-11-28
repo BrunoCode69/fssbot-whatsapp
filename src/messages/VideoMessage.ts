@@ -1,4 +1,4 @@
-import MediaMessage, { Media } from "./MediaMessage";
+import MediaMessage, { type Media } from "./MediaMessage";
 import { injectJSON } from "../utils/Generic";
 import { MessageType } from "./Message";
 import Chat from "../modules/chat/Chat";
@@ -8,10 +8,10 @@ import Chat from "../modules/chat/Chat";
  */
 export default class VideoMessage extends MediaMessage {
   /** O tipo da mensagem é sempre MessageType.Video. */
-  public readonly type = MessageType.Video;
+  public override readonly type = MessageType.Video;
 
   /** O tipo MIME do vídeo (padrão é "video/mp4"). */
-  public mimetype: string = "video/mp4";
+  public override mimetype: string = "video/mp4";
 
   /** Indica se é um vídeo redondo/circular (Push-to-video / Round video note). */
   public isPTV: boolean = false;
@@ -53,13 +53,13 @@ export default class VideoMessage extends MediaMessage {
    * Converte o objeto atual para uma representação em formato JSON.
    * @returns Um objeto JSON que representa o estado atual do objeto.
    */
-  public toJSON(): any {
+  public override toJSON(): any {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
       if (key == "toJSON") continue;
 
-      data[key] = this[key];
+      data[key] = (this as any)[key];
     }
 
     return JSON.parse(JSON.stringify(data));
@@ -70,7 +70,7 @@ export default class VideoMessage extends MediaMessage {
    * @param data - Os dados JSON a serem usados para criar a instância.
    * @returns Uma instância de VideoMessage criada a partir dos dados JSON.
    */
-  public static fromJSON(data: any): VideoMessage {
+  public static override fromJSON(data: any): VideoMessage {
     return MediaMessage.fromMediaJSON(data, new VideoMessage());
   }
 
@@ -79,7 +79,7 @@ export default class VideoMessage extends MediaMessage {
    * @param message - O objeto a ser verificado.
    * @returns Verdadeiro se o objeto for uma instância válida de VideoMessage, caso contrário, falso.
    */
-  public static isValid(message: any): message is VideoMessage {
+  public static override isValid(message: any): message is VideoMessage {
     return MediaMessage.isValid(message) && message?.type == MessageType.Video;
   }
 }

@@ -67,7 +67,7 @@ export default class MessageHandler {
       };
       signal?.addEventListener('abort', onAbort, { once: true });
 
-      this.messages[chatId].push(entry);
+      this.messages[chatId]!.push(entry);
     });
   }
 
@@ -93,10 +93,10 @@ export default class MessageHandler {
     let stopRead: boolean = false;
 
     // Cópia: resolver uma espera altera a lista.
-    for (const msg of [...this.messages[chatId]]) {
+    for (const msg of [...(this.messages[chatId] || [])]) {
       // Esta espera ignora a mensagem (ex.: é de outro usuário): passa para a próxima.
       // Antes era `return false`, e a espera de um usuário num grupo travava as dos outros.
-      if (msg.patterns.some((ptn) => ptn(message))) continue;
+      if (msg.patterns.some((ptn: any) => ptn(message))) continue;
 
       this.removeMessage(chatId, msg);
       msg.resolve(message);

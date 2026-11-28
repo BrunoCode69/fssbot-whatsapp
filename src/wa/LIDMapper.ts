@@ -267,7 +267,7 @@ export class LIDMapper {
     }
     const pairs = this.pendingPersist.splice(0, this.pendingPersist.length);
     if (pairs.length && this.store) {
-      await this.store.storeLIDPNMappings(pairs).catch(() => undefined);
+      await this.store.storeLIDPNMappings(pairs).catch((): any => undefined);
     }
   }
 
@@ -283,7 +283,7 @@ export class LIDMapper {
       const pairs = this.pendingPersist.splice(0, this.pendingPersist.length);
 
       if (pairs.length && this.store) {
-        this.store.storeLIDPNMappings(pairs).catch(() => undefined);
+        this.store.storeLIDPNMappings(pairs).catch((): any => undefined);
       }
     }, 500);
 
