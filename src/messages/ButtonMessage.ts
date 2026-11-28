@@ -32,6 +32,8 @@ export interface Button {
   style?: string;
   /** Emoji opcional exibido no botão (Discord) */
   emoji?: string;
+  /** Botão desativado / não clicável (Discord) */
+  disabled?: boolean;
 }
 
 /**
@@ -72,13 +74,14 @@ export default class ButtonMessage extends Message {
    * @param text - Texto do botão
    * @param id - ID da resposta rápida
    */
-  public addReply(text: string, id: string, style?: string, emoji?: string) {
+  public addReply(text: string, id: string, style?: string, emoji?: string, disabled?: boolean) {
     this.buttons.push({
       type: ButtonType.Reply,
       text,
       content: id,
       ...(style ? { style } : {}),
       ...(emoji ? { emoji } : {}),
+      ...(disabled ? { disabled: true } : {}),
     });
 
     return this;

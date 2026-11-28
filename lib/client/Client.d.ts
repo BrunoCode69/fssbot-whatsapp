@@ -226,6 +226,8 @@ export default class Client<Bot extends IBot = IBot> extends ClientEvents {
     setServerDescription(guildOrChannelId: string, description: string): Promise<void>;
     setServerIcon(guildOrChannelId: string, icon: Buffer): Promise<void>;
     leaveServer(guildOrChannelId: string): Promise<void>;
+    getBotPing(): Promise<number>;
+    getDiscordUserInfo(userId: string): Promise<any>;
     static getClients(): Record<string, Client<IBot>>;
     static saveClients(clients: Record<string, Client<IBot>>): void;
     static getClient(id: string): Client<IBot>;

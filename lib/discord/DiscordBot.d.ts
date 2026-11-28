@@ -27,6 +27,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     name: string;
     profileUrl: string;
     private interactions;
+    private messageInteractions;
     private answeredInteractions;
     private clientDestroyed;
     constructor(options?: DiscordBotOptions);
@@ -47,6 +48,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     send(message: Message): Promise<Message>;
     private preparePayloadWithMedia;
     private fetchSendableChannel;
+    private getPendingComponentInteraction;
     editMessage(message: Message): Promise<void>;
     deleteMessage(message: Message): Promise<void>;
     removeMessage(message: Message): Promise<void>;
@@ -168,4 +170,15 @@ export default class DiscordBot extends BotEvents implements IBot {
     setServerDescription(guildOrChannelId: string, description: string): Promise<void>;
     setServerIcon(guildOrChannelId: string, icon: Buffer): Promise<void>;
     leaveServer(guildOrChannelId: string): Promise<void>;
+    getBotPing(): number;
+    getDiscordUserInfo(userId: string): Promise<{
+        id: string;
+        username: string;
+        name: string;
+        global_name: string;
+        tag: string;
+        mention: string;
+        avatar_url: string;
+        bot: boolean;
+    } | null>;
 }

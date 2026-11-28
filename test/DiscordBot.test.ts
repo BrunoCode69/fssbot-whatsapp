@@ -195,4 +195,39 @@ describe('DiscordIntents e buildDiscordPayload', () => {
     expect(emittedMsg.name).toBe('TIM_EXPIRADO_2.ehi');
     expect(emittedMsg.extra?.slashOptions?.arquivo).toBeInstanceOf(FileMessage);
   });
+  test("suporta cores nomeadas (BLUE/azul), botões só com emoji e desativados, DM chat.id e ack de interação", async () => {
+    expect(toDiscordEmbed({ color: "BLUE" }).data.color).toBe(0x3498db);
+    expect(toDiscordEmbed({ color: "azul" }).data.color).toBe(0x3498db);
+
+    const bMsg = new ButtonMessage("123", "");
+    bMsg.addReply("", "shop_1", "success", "996191344513011754");
+    bMsg.addReply("Inicio", "tab_0", "success", "1060836656816607283", true);
+    const payload = buildDiscordPayload(bMsg);
+    const rowJson = payload.components[0].toJSON();
+    expect(rowJson.components[0].label).toBeUndefined();
+    expect(rowJson.components[0].emoji?.id).toBe("996191344513011754");
+    expect(rowJson.components[1].disabled).toBe(true);
+
+    // DM send returns DM channelId on sentMessage.chat.id so collectors match
+    const bot = new DiscordBot({ intents: ["Guilds", "DirectMessages"] });
+    (bot as any).fetchSendableChannel = async () => ({
+      id: "dm_channel_777",
+      isDMBased: () => true,
+      send: async () => ({ id: "sent_dm_1", channelId: "dm_channel_777", content: "Menu PV" }),
+      messages: { fetch: async () => ({ id: "sent_dm_1", delete: async () => {} }) },
+    });
+    const dmSent = await bot.send(new TextMessage("807387433347710999", "Menu PV"));
+    expect(dmSent.chat.id).toBe("dm_channel_777");
+    expect(dmSent.chat.type).toBe("pv");
+
+    // Component interaction deferUpdate before deleteMessage
+    let deferred = false;
+    (bot as any).interactions.set("inter_btn_1", {
+      createdAt: Date.now(),
+      interaction: { replied: false, deferred: false, deferUpdate: async () => { deferred = true; } },
+    });
+    (bot as any).messageInteractions.set("sent_dm_1", "inter_btn_1");
+    await bot.deleteMessage(dmSent);
+    expect(deferred).toBe(true);
+  });
 });

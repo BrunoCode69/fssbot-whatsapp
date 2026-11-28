@@ -119,7 +119,22 @@ export function toDiscordEmbed(spec: any): EmbedBuilder {
   if (spec.url) embed.setURL(String(spec.url));
   if (spec.color !== undefined && spec.color !== '') {
     const raw = String(spec.color).trim();
-    if (/^#?[0-9a-f]{6}$/i.test(raw)) {
+    const namedKey = raw.toLowerCase();
+    const NAMED_COLORS: Record<string, number> = {
+      default: 0x000000, white: 0xffffff, branco: 0xffffff, aqua: 0x1abc9c, ciano: 0x1abc9c,
+      green: 0x57f287, verde: 0x57f287, blue: 0x3498db, azul: 0x3498db, yellow: 0xfee75c, amarelo: 0xfee75c,
+      purple: 0x9b59b6, roxo: 0x9b59b6, luminous_vivid_pink: 0xe91e63, fuchsia: 0xeb459e, rosa: 0xeb459e, pink: 0xeb459e,
+      gold: 0xf1c40f, dourado: 0xf1c40f, orange: 0xe67e22, laranja: 0xe67e22, red: 0xed4245, vermelho: 0xed4245,
+      grey: 0x95a5a6, gray: 0x95a5a6, cinza: 0x95a5a6, navy: 0x34495e, dark_aqua: 0x11806a, dark_green: 0x1f8b4c,
+      dark_blue: 0x206694, dark_purple: 0x71368a, dark_vivid_pink: 0xad1457, dark_gold: 0xc27c0e, dark_orange: 0xa84300,
+      dark_red: 0x992d22, dark_grey: 0x979c9f, darker_grey: 0x7f8c8d, light_grey: 0xbcc0c0,
+      blurple: 0x5865f2, greyple: 0x99aab5, dark_but_not_black: 0x2c2f33, black: 0x2c2f33, preto: 0x2c2f33, not_quite_black: 0x23272a,
+    };
+    if (namedKey === 'random') {
+      embed.setColor(Math.floor(Math.random() * 0x1000000));
+    } else if (NAMED_COLORS[namedKey] !== undefined) {
+      embed.setColor(NAMED_COLORS[namedKey]);
+    } else if (/^#?[0-9a-f]{6}$/i.test(raw)) {
       embed.setColor(Number.parseInt(raw.replace(/^#/, ''), 16));
     } else if (!Number.isNaN(Number(raw))) {
       embed.setColor(Number(raw));
@@ -208,9 +223,19 @@ export function buildDiscordPayload(message: Message): Record<string, any> {
     for (let i = 0; i < buttons.length; i += 5) {
       const row = new ActionRowBuilder<ButtonBuilder>();
       for (const btn of buttons.slice(i, i + 5)) {
-        const builder = new ButtonBuilder().setLabel(String(btn.text || 'Botão').slice(0, 80));
+        const builder = new ButtonBuilder();
+        let hasEmoji = false;
         if (btn.emoji) {
-          try { builder.setEmoji(btn.emoji); } catch {}
+          try { builder.setEmoji(btn.emoji); hasEmoji = true; } catch {}
+        }
+        const rawLabel = String(btn.text ?? '');
+        if (rawLabel.trim() !== '') {
+          builder.setLabel(rawLabel.slice(0, 80));
+        } else if (!hasEmoji) {
+          builder.setLabel('Botão');
+        }
+        if (btn.disabled) {
+          builder.setDisabled(true);
         }
         if (btn.type === ButtonType.Url) {
           builder.setStyle(ButtonStyle.Link).setURL(String(btn.content || 'https://discord.com'));
@@ -292,6 +317,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   public profileUrl: string = '';
 
   private interactions = new Map<string, { interaction: any; createdAt: number }>();
+  private messageInteractions = new Map<string, string>();
   private answeredInteractions = new Set<string>();
   private clientDestroyed = false;
 
@@ -650,6 +676,13 @@ export default class DiscordBot extends BotEvents implements IBot {
 
     if (interaction.isButton()) {
       const customId = String(interaction.customId || '');
+      if (interaction.message?.id) {
+        this.messageInteractions.set(String(interaction.message.id), interactionId);
+        if (this.messageInteractions.size > 500) {
+          const firstKey = this.messageInteractions.keys().next().value;
+          if (firstKey !== undefined) this.messageInteractions.delete(firstKey);
+        }
+      }
       const bMsg = new ButtonMessage(chat, String(interaction.message?.content || ''), [], {
         id: String(interaction.message?.id || interactionId),
         user,
@@ -676,6 +709,13 @@ export default class DiscordBot extends BotEvents implements IBot {
 
     if (interaction.isAnySelectMenu()) {
       const customId = String(interaction.customId || '');
+      if (interaction.message?.id) {
+        this.messageInteractions.set(String(interaction.message.id), interactionId);
+        if (this.messageInteractions.size > 500) {
+          const firstKey = this.messageInteractions.keys().next().value;
+          if (firstKey !== undefined) this.messageInteractions.delete(firstKey);
+        }
+      }
       const values = Array.isArray(interaction.values) ? interaction.values.map(String) : [];
       const firstValue = values[0] || '';
       const lMsg = new ListMessage(chat, String(interaction.message?.content || ''), [], {
@@ -890,10 +930,15 @@ export default class DiscordBot extends BotEvents implements IBot {
 
     const channel = await this.fetchSendableChannel(String(message.chat?.id || ''));
     const sent = await channel.send(payload);
-    return new Message(message.chat, String(sent.content || message.text || ''), {
+    const resolvedChannelId = String(sent?.channelId || channel?.id || message.chat?.id || '');
+    const isDM = Boolean(channel?.isDMBased?.() || channel?.type === ChannelType.DM);
+    const returnedChat = resolvedChannelId && resolvedChannelId !== String(message.chat?.id || '')
+      ? new Chat(resolvedChannelId, isDM ? ChatType.PV : (message.chat?.type || ChatType.Group))
+      : message.chat;
+    return new Message(returnedChat, String(sent?.content || message.text || ''), {
       id: String(sent.id),
       fromMe: true,
-      extra: { ...message.extra, channelId: String(sent.channelId || message.chat?.id || '') },
+      extra: { ...message.extra, channelId: resolvedChannelId },
     });
   }
 
@@ -940,6 +985,16 @@ export default class DiscordBot extends BotEvents implements IBot {
     throw new Error(`Canal ou usuário Discord não encontrado: ${targetId}`);
   }
 
+  private getPendingComponentInteraction(messageId: string, explicitInteractionId?: string): { id: string; interaction: any } | null {
+    const candidateId = explicitInteractionId || (messageId ? this.messageInteractions.get(messageId) : '') || '';
+    if (!candidateId || this.answeredInteractions.has(candidateId)) return null;
+    const entry = this.interactions.get(candidateId);
+    if (!entry || Date.now() - entry.createdAt > 2800) return null;
+    const interaction = entry.interaction;
+    if (!interaction || interaction.replied || interaction.deferred) return null;
+    return { id: candidateId, interaction };
+  }
+
   public async editMessage(message: Message): Promise<void> {
     const payload = await this.preparePayloadWithMedia(message);
     if (!payload.embeds) payload.embeds = [];
@@ -951,8 +1006,16 @@ export default class DiscordBot extends BotEvents implements IBot {
     const interactionId = String(message.extra?.interactionId || '');
     const storedInteraction = interactionId ? this.interactions.get(interactionId)?.interaction : undefined;
     if (storedInteraction && (message.extra?.ephemeral || String(message.id || '') === interactionId)) {
+      this.answeredInteractions.add(interactionId);
       await storedInteraction.editReply(payload);
       return;
+    }
+
+    const pendingComp = this.getPendingComponentInteraction(String(message.id || ''), interactionId);
+    if (pendingComp && typeof pendingComp.interaction.update === 'function') {
+      this.answeredInteractions.add(pendingComp.id);
+      const updated = await pendingComp.interaction.update(payload).then(() => true).catch(() => false);
+      if (updated) return;
     }
 
     const channel = await this.fetchSendableChannel(String(message.chat?.id || ''));
@@ -969,6 +1032,11 @@ export default class DiscordBot extends BotEvents implements IBot {
   }
 
   public async deleteMessage(message: Message): Promise<void> {
+    const pendingComp = this.getPendingComponentInteraction(String(message.id || ''), String(message.extra?.interactionId || ''));
+    if (pendingComp && typeof pendingComp.interaction.deferUpdate === 'function') {
+      this.answeredInteractions.add(pendingComp.id);
+      await pendingComp.interaction.deferUpdate().catch(() => {});
+    }
     const channel = await this.fetchSendableChannel(String(message.chat?.id || ''));
     const dMsg = await channel.messages?.fetch?.(String(message.id || ''));
     if (dMsg) await dMsg.delete();
@@ -1552,5 +1620,26 @@ export default class DiscordBot extends BotEvents implements IBot {
   public async leaveServer(guildOrChannelId: string): Promise<void> {
     const guild = await this.resolveGuild(guildOrChannelId);
     await guild.leave();
+  }
+
+  public getBotPing(): number {
+    const ping = Number(this.discord?.ws?.ping ?? -1);
+    return Number.isFinite(ping) && ping >= 0 ? Math.round(ping) : 0;
+  }
+
+  public async getDiscordUserInfo(userId: string): Promise<{
+    id: string; username: string; name: string; global_name: string; tag: string; mention: string; avatar_url: string; bot: boolean;
+  } | null> {
+    const cleanId = String(userId ?? '').trim().replace(/^<@!?(d+)>$/, '$1');
+    if (!cleanId) return null;
+    const dUser: any = await this.discord.users.fetch(cleanId).catch(() => null);
+    if (!dUser) return null;
+    const id = String(dUser.id || cleanId);
+    const username = String(dUser.username || '');
+    const globalName = String(dUser.globalName || '');
+    const name = globalName || username || id;
+    const tag = String(dUser.tag || username || id);
+    const avatarUrl = typeof dUser.displayAvatarURL === 'function' ? (dUser.displayAvatarURL({ size: 512 }) || '') : '';
+    return { id, username, name, global_name: globalName, tag, mention: `<@${id}>`, avatar_url: avatarUrl, bot: Boolean(dUser.bot) };
   }
 }

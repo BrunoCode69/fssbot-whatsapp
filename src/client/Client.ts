@@ -1585,7 +1585,13 @@ export default class Client<Bot extends IBot = IBot>
     return this.callBot('setServerIcon', guildOrChannelId, icon);
   }
   public leaveServer(guildOrChannelId: string): Promise<void> {
-    return this.callBot('leaveServer', guildOrChannelId);
+    return this.callBot("leaveServer", guildOrChannelId);
+  }
+  public getBotPing(): Promise<number> {
+    return this.callBot("getBotPing");
+  }
+  public getDiscordUserInfo(userId: string): Promise<any> {
+    return this.callBot("getDiscordUserInfo", userId);
   }
 
   public static getClients(): Record<string, Client<IBot>> {
