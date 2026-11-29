@@ -359,7 +359,8 @@ export default class DiscordBot extends BotEvents implements IBot {
         chat,
         user,
         messageId: String(reaction.message?.id || ''),
-        emoji: isAdd ? emoji : '',
+        emoji,
+        action: isAdd ? 'add' : 'remove',
         added: isAdd && emoji ? [emoji] : [],
         removed: !isAdd && emoji ? [emoji] : [],
       });
@@ -1369,13 +1370,32 @@ export default class DiscordBot extends BotEvents implements IBot {
     return Array.from(member.roles.cache.keys()).map(String);
   }
 
-  public async createGuildRole(guildOrChannelId: string, name: string, color?: string, hoist?: boolean, mentionable?: boolean): Promise<string> {
+  private static resolvePermissionKeys(input?: string | string[]): Array<keyof typeof PermissionFlagsBits> {
+    if (!input) return [];
+    const rawList = Array.isArray(input) ? input : String(input).split(/[|,;]+/);
+    const byNorm = new Map<string, keyof typeof PermissionFlagsBits>();
+    for (const key of Object.keys(PermissionFlagsBits) as Array<keyof typeof PermissionFlagsBits>) {
+      byNorm.set(key.toLowerCase(), key);
+    }
+    const out: Array<keyof typeof PermissionFlagsBits> = [];
+    for (const raw of rawList) {
+      const cleaned = String(raw ?? '').trim().replace(/_/g, '').toLowerCase();
+      if (!cleaned) continue;
+      const match = byNorm.get(cleaned);
+      if (match && !out.includes(match)) out.push(match);
+    }
+    return out;
+  }
+
+  public async createGuildRole(guildOrChannelId: string, name: string, color?: string, hoist?: boolean, mentionable?: boolean, permissions?: string | string[]): Promise<string> {
     const guild = await this.resolveGuild(guildOrChannelId);
+    const resolvedPerms = DiscordBot.resolvePermissionKeys(permissions);
     const role = await guild.roles.create({
       name: String(name),
       ...(color ? { color } : {}),
       ...(hoist !== undefined ? { hoist: Boolean(hoist) } : {}),
       ...(mentionable !== undefined ? { mentionable: Boolean(mentionable) } : {}),
+      ...(resolvedPerms.length > 0 ? { permissions: resolvedPerms } : {}),
     });
     return String(role.id);
   }
@@ -1389,6 +1409,10 @@ export default class DiscordBot extends BotEvents implements IBot {
   public async userHasPermission(guildOrChannelId: string, userId: string, permission: string): Promise<boolean> {
     const guild = await this.resolveGuild(guildOrChannelId);
     const member = await guild.members.fetch(String(userId));
+    const resolved = DiscordBot.resolvePermissionKeys(permission);
+    if (resolved.length > 0) {
+      return member.permissions.has(resolved);
+    }
     return member.permissions.has(permission as any);
   }
 
@@ -1462,10 +1486,17 @@ export default class DiscordBot extends BotEvents implements IBot {
     if (ch?.setRateLimitPerUser) await ch.setRateLimitPerUser(Math.max(0, Math.min(21600, Math.floor(seconds))));
   }
 
-  public async setChannelPermission(channelId: string, targetId: string, allow: boolean, permission: string): Promise<void> {
+  public async setChannelPermission(channelId: string, targetId: string, allow: boolean, permission: string | string[]): Promise<void> {
     const ch: any = await this.discord.channels.fetch(String(channelId));
     if (!ch?.permissionOverwrites) throw new Error('Canal não suporta alteração de permissões.');
-    await ch.permissionOverwrites.edit(String(targetId), { [permission]: allow });
+    const resolved = DiscordBot.resolvePermissionKeys(permission);
+    const overwrites: Record<string, boolean> = {};
+    if (resolved.length > 0) {
+      for (const permKey of resolved) overwrites[permKey] = Boolean(allow);
+    } else {
+      overwrites[String(permission)] = Boolean(allow);
+    }
+    await ch.permissionOverwrites.edit(String(targetId), overwrites);
   }
 
   public async createThread(channelOrMessageId: string, name: string, messageId?: string, autoArchiveMinutes: number = 1440): Promise<string> {

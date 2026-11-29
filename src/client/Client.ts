@@ -1500,8 +1500,8 @@ export default class Client<Bot extends IBot = IBot>
   public getMemberRoles(guildOrChannelId: string, userId: string): Promise<string[]> {
     return this.callBot('getMemberRoles', guildOrChannelId, userId);
   }
-  public createGuildRole(guildOrChannelId: string, name: string, color?: string, hoist?: boolean, mentionable?: boolean): Promise<string> {
-    return this.callBot('createGuildRole', guildOrChannelId, name, color, hoist, mentionable);
+  public createGuildRole(guildOrChannelId: string, name: string, color?: string, hoist?: boolean, mentionable?: boolean, permissions?: string | string[]): Promise<string> {
+    return this.callBot('createGuildRole', guildOrChannelId, name, color, hoist, mentionable, permissions);
   }
   public deleteGuildRole(guildOrChannelId: string, roleId: string): Promise<void> {
     return this.callBot('deleteGuildRole', guildOrChannelId, roleId);

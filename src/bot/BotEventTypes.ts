@@ -196,6 +196,7 @@ export type MessageReactionEvent = {
   user: User;
   messageId: string;
   emoji: string;
+  action?: 'add' | 'remove';
   added: string[];
   removed: string[];
 };
