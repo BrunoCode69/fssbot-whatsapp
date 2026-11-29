@@ -1467,6 +1467,12 @@ export default class Client<Bot extends IBot = IBot>
 
   // ==================== DISCORD ====================
 
+  public updateInteraction(interactionId: string, content: any): Promise<any> {
+    return this.callBot('updateInteraction', interactionId, content);
+  }
+  public getChannelMessages(channelId: string, limit?: number): Promise<any[]> {
+    return this.callBot('getChannelMessages', channelId, limit);
+  }
   public replyInteraction(interactionId: string, content: any, ephemeral: boolean = false): Promise<any> {
     return this.callBot('replyInteraction', interactionId, content, ephemeral);
   }

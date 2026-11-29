@@ -214,6 +214,8 @@ export type DiscordInteractionEvent = {
   commandName?: string;
   subcommand?: string;
   customId?: string;
+  buttonText?: string;
+  messageId?: string;
   values?: string[];
   options?: Record<string, any>;
   guildId?: string;
@@ -227,6 +229,7 @@ export type DiscordInteractionEvent = {
 export type DiscordModalEvent = {
   interactionId: string;
   modalId: string;
+  messageId?: string;
   fields: Record<string, string>;
   guildId?: string;
   channelId: string;

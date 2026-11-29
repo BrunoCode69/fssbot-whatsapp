@@ -446,6 +446,8 @@ export default class ConvertWAMessage {
         this.message.text ||
         content.text ||
         content.caption ||
+        content.selectedDisplayText ||
+        content.title ||
         content.buttonText ||
         content.hydratedTemplate?.hydratedContentText ||
         content.displayName ||
@@ -458,6 +460,14 @@ export default class ConvertWAMessage {
         content?.selectedId ||
         content?.selectedButtonId ||
         '';
+
+      if (contentType === 'listResponseMessage') {
+        this.message.extra.interactionKind = 'list';
+        this.message.extra.buttonText = content.title || this.message.text || '';
+      } else if (contentType === 'buttonsResponseMessage' || contentType === 'templateButtonReplyMessage') {
+        this.message.extra.interactionKind = 'button';
+        this.message.extra.buttonText = content.selectedDisplayText || this.message.text || '';
+      }
 
       if (content.contextInfo) {
         await this.convertContextMessage(content.contextInfo);
@@ -845,6 +855,9 @@ export default class ConvertWAMessage {
   public convertInteractiveResponseMessage(content: any): void {
     this.message.selected = extractInteractiveListSelection(content);
     this.message.text = content?.body?.text || '';
+    const flowName = String(content?.nativeFlowResponseMessage?.name || '');
+    this.message.extra.interactionKind = flowName === 'quick_reply' ? 'button' : 'list';
+    this.message.extra.buttonText = this.message.text || this.message.selected || '';
     const listMessageId =
       content?.nativeFlowResponseMessage?.contextInfo?.stanzaId ||
       content?.contextInfo?.stanzaId;

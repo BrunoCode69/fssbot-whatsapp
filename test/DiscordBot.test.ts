@@ -230,4 +230,48 @@ describe('DiscordIntents e buildDiscordPayload', () => {
     await bot.deleteMessage(dmSent);
     expect(deferred).toBe(true);
   });
+
+  test("suporta quebra de linha explícita ($button_row), Select + Botões combinados, updateInteraction e getChannelMessages", async () => {
+    const sel = new ListMessage("123", "Escolha");
+    sel.setButton("Abrir menu");
+    sel.addCategory("Geral");
+    sel.addItem(0, "Suporte", "Abrir atendimento", "opt_sup");
+
+    const panel = new ButtonMessage("123", "Painel");
+    panel.addReply("A", "btn_a");
+    panel.nextRow();
+    panel.addReply("B", "btn_b");
+    panel.extra = { ...(panel.extra || {}), discordSelects: [sel] };
+
+    const payload = buildDiscordPayload(panel);
+    expect(payload.components).toHaveLength(3);
+    expect(payload.components[0].toJSON().components).toHaveLength(1);
+    expect(payload.components[1].toJSON().components).toHaveLength(1);
+    expect(payload.components[2].toJSON().components[0].custom_id).toBeDefined();
+
+    const bot = new DiscordBot({ intents: ["Guilds"] });
+    let updatedPayload: any = null;
+    (bot as any).interactions.set("inter_up", {
+      createdAt: Date.now(),
+      interaction: {
+        replied: false,
+        deferred: false,
+        update: async (p: any) => { updatedPayload = p; return p; },
+      },
+    });
+    await bot.updateInteraction("inter_up", "Atualizado!");
+    expect(updatedPayload).toMatchObject({ content: "Atualizado!", embeds: [], components: [] });
+
+    (bot as any).fetchSendableChannel = async () => ({
+      messages: {
+        fetch: async () => new Map([
+          ["m2", { id: "m2", createdTimestamp: 2000, content: "segunda", author: { id: "u2", username: "B", bot: false }, attachments: new Map() }],
+          ["m1", { id: "m1", createdTimestamp: 1000, content: "primeira", author: { id: "u1", username: "A", bot: true }, attachments: new Map() }],
+        ]),
+      },
+    });
+    const history = await bot.getChannelMessages("chan_1", 10);
+    expect(history.map((m) => m.id)).toEqual(["m1", "m2"]);
+    expect(history[0]?.is_bot).toBe(true);
+  });
 });

@@ -177,6 +177,45 @@ export function toDiscordEmbed(spec: any): EmbedBuilder {
   return embed;
 }
 
+function buildDiscordSelectRow(listMsg: ListMessage, customIdOverride?: string): ActionRowBuilder<any> | null {
+  const selectType = String(listMsg.selectType || 'string').toLowerCase();
+  const customId = String(customIdOverride || listMsg.extra?.customId || listMsg.id || `select_${Date.now()}`).slice(0, 100);
+  const placeholder = String(listMsg.button || listMsg.title || 'Escolha uma opção').slice(0, 150);
+  const minValues = Math.max(0, Math.min(25, Number(listMsg.minValues ?? 1)));
+  const maxValues = Math.max(minValues || 1, Math.min(25, Number(listMsg.maxValues ?? 1)));
+
+  const row = new ActionRowBuilder<any>();
+  if (selectType === 'user') {
+    row.addComponents(new UserSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
+  } else if (selectType === 'role') {
+    row.addComponents(new RoleSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
+  } else if (selectType === 'channel') {
+    row.addComponents(new ChannelSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
+  } else if (selectType === 'mentionable') {
+    row.addComponents(new MentionableSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
+  } else {
+    const options = (listMsg.list || []).flatMap((sec) =>
+      (sec.items || []).map((item) => ({
+        label: String(item.title || item.id).slice(0, 100),
+        value: String(item.id || item.title).slice(0, 100),
+        ...(item.description ? { description: String(item.description).slice(0, 100) } : {}),
+        ...(item.emoji ? { emoji: String(item.emoji) } : {}),
+      })),
+    ).slice(0, 25);
+    if (options.length > 0) {
+      row.addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(customId)
+          .setPlaceholder(placeholder)
+          .setMinValues(minValues)
+          .setMaxValues(Math.min(maxValues, options.length))
+          .addOptions(options),
+      );
+    }
+  }
+  return row.components.length > 0 ? row : null;
+}
+
 export function buildDiscordPayload(message: Message): Record<string, any> {
   const payload: Record<string, any> = {};
   const embeds: EmbedBuilder[] = [];
@@ -220,75 +259,64 @@ export function buildDiscordPayload(message: Message): Record<string, any> {
   if (message instanceof ButtonMessage || message.type === MessageType.Button) {
     const btnMsg = message as ButtonMessage;
     const buttons = (btnMsg.buttons || []).slice(0, 25);
-    for (let i = 0; i < buttons.length; i += 5) {
-      const row = new ActionRowBuilder<ButtonBuilder>();
-      for (const btn of buttons.slice(i, i + 5)) {
-        const builder = new ButtonBuilder();
-        let hasEmoji = false;
-        if (btn.emoji) {
-          try { builder.setEmoji(btn.emoji); hasEmoji = true; } catch {}
-        }
-        const rawLabel = String(btn.text ?? '');
-        if (rawLabel.trim() !== '') {
-          builder.setLabel(rawLabel.slice(0, 80));
-        } else if (!hasEmoji) {
-          builder.setLabel('Botão');
-        }
-        if (btn.disabled) {
-          builder.setDisabled(true);
-        }
-        if (btn.type === ButtonType.Url) {
-          builder.setStyle(ButtonStyle.Link).setURL(String(btn.content || 'https://discord.com'));
-        } else {
-          const styleKey = String(btn.style || 'primary').toLowerCase();
-          builder
-            .setStyle(DISCORD_BUTTON_STYLES[styleKey] ?? ButtonStyle.Primary)
-            .setCustomId(String(btn.content || btn.text || `btn_${i}`).slice(0, 100));
-        }
-        row.addComponents(builder);
+    const hasExplicitRows = buttons.some((b) => typeof b.row === 'number');
+    const buildBtn = (btn: any, idx: number): ButtonBuilder => {
+      const builder = new ButtonBuilder();
+      let hasEmoji = false;
+      if (btn.emoji) {
+        try { builder.setEmoji(btn.emoji); hasEmoji = true; } catch {}
       }
-      if (row.components.length > 0) components.push(row);
+      const rawLabel = String(btn.text ?? '');
+      if (rawLabel.trim() !== '') builder.setLabel(rawLabel.slice(0, 80));
+      else if (!hasEmoji) builder.setLabel('Botão');
+      if (btn.disabled) builder.setDisabled(true);
+      if (btn.type === ButtonType.Url) {
+        builder.setStyle(ButtonStyle.Link).setURL(String(btn.content || 'https://discord.com'));
+      } else {
+        const styleKey = String(btn.style || 'primary').toLowerCase();
+        builder
+          .setStyle(DISCORD_BUTTON_STYLES[styleKey] ?? ButtonStyle.Primary)
+          .setCustomId(String(btn.content || btn.text || `btn_${idx}`).slice(0, 100));
+      }
+      return builder;
+    };
+    if (!hasExplicitRows) {
+      for (let i = 0; i < buttons.length && components.length < 5; i += 5) {
+        const row = new ActionRowBuilder<ButtonBuilder>();
+        buttons.slice(i, i + 5).forEach((btn, idx) => row.addComponents(buildBtn(btn, i + idx)));
+        if (row.components.length > 0) components.push(row);
+      }
+    } else {
+      const grouped = new Map<number, any[]>();
+      buttons.forEach((btn, idx) => {
+        const r = btn.row ?? 0;
+        const list = grouped.get(r) || [];
+        list.push({ btn, idx });
+        grouped.set(r, list);
+      });
+      for (const list of grouped.values()) {
+        for (let i = 0; i < list.length && components.length < 5; i += 5) {
+          const row = new ActionRowBuilder<ButtonBuilder>();
+          for (const item of list.slice(i, i + 5)) row.addComponents(buildBtn(item.btn, item.idx));
+          if (row.components.length > 0) components.push(row);
+        }
+      }
     }
   }
 
   if (message instanceof ListMessage || message.type === MessageType.List) {
-    const listMsg = message as ListMessage;
-    const selectType = String(listMsg.selectType || 'string').toLowerCase();
-    const customId = String(message.extra?.customId || listMsg.id || `select_${Date.now()}`).slice(0, 100);
-    const placeholder = String(listMsg.button || listMsg.title || 'Escolha uma opção').slice(0, 150);
-    const minValues = Math.max(0, Math.min(25, Number(listMsg.minValues ?? 1)));
-    const maxValues = Math.max(minValues || 1, Math.min(25, Number(listMsg.maxValues ?? 1)));
+    const row = buildDiscordSelectRow(message as ListMessage, message.extra?.customId ? String(message.extra.customId) : undefined);
+    if (row && components.length < 5) components.push(row);
+  }
 
-    const row = new ActionRowBuilder<any>();
-    if (selectType === 'user') {
-      row.addComponents(new UserSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-    } else if (selectType === 'role') {
-      row.addComponents(new RoleSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-    } else if (selectType === 'channel') {
-      row.addComponents(new ChannelSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-    } else if (selectType === 'mentionable') {
-      row.addComponents(new MentionableSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-    } else {
-      const options = (listMsg.list || []).flatMap((sec) =>
-        (sec.items || []).map((item) => ({
-          label: String(item.title || item.id).slice(0, 100),
-          value: String(item.id || item.title).slice(0, 100),
-          ...(item.description ? { description: String(item.description).slice(0, 100) } : {}),
-          ...(item.emoji ? { emoji: String(item.emoji) } : {}),
-        })),
-      ).slice(0, 25);
-      if (options.length > 0) {
-        row.addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId(customId)
-            .setPlaceholder(placeholder)
-            .setMinValues(minValues)
-            .setMaxValues(Math.min(maxValues, options.length))
-            .addOptions(options),
-        );
-      }
-    }
-    if (row.components.length > 0) components.push(row);
+  const attachedSelects: ListMessage[] = Array.isArray(message.extra?.discordSelects)
+    ? message.extra.discordSelects
+    : (message.extra?.discordSelect ? [message.extra.discordSelect] : []);
+  for (const sel of attachedSelects) {
+    if (components.length >= 5) break;
+    if (!sel || typeof sel !== 'object') continue;
+    const row = buildDiscordSelectRow(sel);
+    if (row) components.push(row);
   }
 
   const rawText = typeof message.text === 'string' ? message.text : '';
@@ -685,6 +713,7 @@ export default class DiscordBot extends BotEvents implements IBot {
           if (firstKey !== undefined) this.messageInteractions.delete(firstKey);
         }
       }
+      const buttonText = String((interaction as any).component?.label || '');
       const bMsg = new ButtonMessage(chat, String(interaction.message?.content || ''), [], {
         id: String(interaction.message?.id || interactionId),
         user,
@@ -692,6 +721,7 @@ export default class DiscordBot extends BotEvents implements IBot {
         extra: {
           ...guildMeta,
           customId,
+          buttonText,
           messageId: String(interaction.message?.id || ''),
         },
       });
@@ -699,6 +729,8 @@ export default class DiscordBot extends BotEvents implements IBot {
       this.emit('discord-interaction', {
         kind: 'button',
         customId,
+        buttonText,
+        messageId: String(interaction.message?.id || ''),
         ...guildMeta,
         chat,
         user,
@@ -735,6 +767,7 @@ export default class DiscordBot extends BotEvents implements IBot {
         kind: 'select',
         customId,
         values,
+        messageId: String(interaction.message?.id || ''),
         ...guildMeta,
         chat,
         user,
@@ -753,6 +786,7 @@ export default class DiscordBot extends BotEvents implements IBot {
       this.emit('discord-modal', {
         modalId: String(interaction.customId || ''),
         fields,
+        messageId: String((interaction as any).message?.id || ''),
         ...guildMeta,
         chat,
         user,
@@ -1301,6 +1335,40 @@ export default class DiscordBot extends BotEvents implements IBot {
       return await stored.followUp(payload).catch(() => stored.editReply(payload));
     }
     return await stored.reply(payload);
+  }
+
+  public async updateInteraction(interactionId: string, contentOrPayload: any): Promise<any> {
+    const stored = this.interactions.get(String(interactionId))?.interaction;
+    if (!stored) throw new Error('Interação Discord não encontrada ou expirada.');
+    this.answeredInteractions.add(String(interactionId));
+    const payload = typeof contentOrPayload === 'string'
+      ? { content: contentOrPayload, embeds: [], components: [] }
+      : { embeds: [], components: [], content: '', ...buildDiscordPayload(contentOrPayload) };
+    if (typeof stored.update === 'function' && !stored.replied && !stored.deferred) {
+      return await stored.update(payload);
+    }
+    if (typeof stored.editReply === 'function') {
+      return await stored.editReply(payload);
+    }
+    throw new Error('$interaction_update: esta interação não suporta atualizar mensagem.');
+  }
+
+  public async getChannelMessages(channelId: string, limit: number = 50): Promise<Array<Record<string, any>>> {
+    const ch: any = await this.fetchSendableChannel(String(channelId));
+    if (!ch?.messages?.fetch) return [];
+    const fetched = await ch.messages.fetch({ limit: Math.min(100, Math.max(1, Math.floor(limit || 50))) });
+    const list: any[] = Array.from(fetched?.values?.() || []);
+    list.sort((a, b) => Number(a?.createdTimestamp ?? 0) - Number(b?.createdTimestamp ?? 0));
+    return list.map((m: any) => ({
+      id: String(m.id || ''),
+      user_id: String(m.author?.id || ''),
+      username: String(m.author?.username || ''),
+      tag: String(m.author?.tag || m.author?.username || ''),
+      is_bot: Boolean(m.author?.bot),
+      text: String(m.content || ''),
+      timestamp: Math.floor(Number(m.createdTimestamp || 0) / 1000),
+      attachments: Array.from(m.attachments?.values?.() || []).map((a: any) => String(a.url || '')),
+    }));
   }
 
   public async deferInteraction(interactionId: string, ephemeral: boolean = false): Promise<void> {

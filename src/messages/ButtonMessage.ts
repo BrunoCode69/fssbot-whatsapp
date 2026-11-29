@@ -34,6 +34,8 @@ export interface Button {
   emoji?: string;
   /** Botão desativado / não clicável (Discord) */
   disabled?: boolean;
+  /** Linha explícita do botão definida com $button_row */
+  row?: number;
 }
 
 /**
@@ -48,6 +50,9 @@ export default class ButtonMessage extends Message {
 
   /** Rodapé da mensagem */
   public footer: string = "";
+
+  /** Linha atual quando $button_row é usado */
+  private explicitRow?: number;
 
   /**
    * Cria uma nova instância de ButtonMessage.
@@ -82,6 +87,7 @@ export default class ButtonMessage extends Message {
       ...(style ? { style } : {}),
       ...(emoji ? { emoji } : {}),
       ...(disabled ? { disabled: true } : {}),
+      ...(this.explicitRow !== undefined ? { row: this.explicitRow } : {}),
     });
 
     return this;
@@ -97,6 +103,7 @@ export default class ButtonMessage extends Message {
       type: ButtonType.Url,
       text,
       content: url,
+      ...(this.explicitRow !== undefined ? { row: this.explicitRow } : {}),
     });
 
     return this;
@@ -164,6 +171,18 @@ export default class ButtonMessage extends Message {
    * Define o rodapé da mensagem
    * @param footer - Texto do rodapé
    */
+  public nextRow() {
+    if (this.explicitRow === undefined) {
+      for (const b of this.buttons) {
+        if (b.row === undefined) b.row = 0;
+      }
+      this.explicitRow = this.buttons.length > 0 ? 1 : 0;
+    } else if (this.buttons.some((b) => b.row === this.explicitRow)) {
+      this.explicitRow += 1;
+    }
+    return this;
+  }
+
   public setFooter(footer: string) {
     this.footer = footer;
     return this;
@@ -177,7 +196,7 @@ export default class ButtonMessage extends Message {
     const data: Record<string, any> = {};
 
     for (const key of Object.keys(this)) {
-      if (key == "toJSON") continue;
+      if (key == "toJSON" || key == "explicitRow") continue;
 
       data[key] = (this as any)[key];
     }

@@ -40,6 +40,19 @@ export default class TelegramEvents {
         return;
       }
 
+      const findButtonText = (markup: any, targetData: string): string => {
+        const rows = markup?.inline_keyboard;
+        if (!Array.isArray(rows)) return targetData;
+        for (const row of rows) {
+          if (!Array.isArray(row)) continue;
+          for (const btn of row) {
+            if (btn?.callback_data === targetData && typeof btn?.text === 'string') return btn.text;
+          }
+        }
+        return targetData;
+      };
+      const buttonText = findButtonText((sourceMessage as any).reply_markup, callbackData);
+
       const selectedMessage = ButtonMessage.fromJSON({
         chat: { id: String(sourceMessage.chat.id), type: TelegramUtils.getChatType(sourceMessage.chat) },
         user: {
@@ -56,6 +69,8 @@ export default class TelegramEvents {
       selectedMessage.extra = {
         ...(selectedMessage.extra || {}),
         callbackQueryId: query.id,
+        buttonText,
+        interactionKind: 'button',
       };
 
       await this.update(selectedMessage.user);
