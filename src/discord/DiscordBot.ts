@@ -61,6 +61,14 @@ import {
   parseDiscordColor,
 } from './DiscordComponentsV2';
 import { resolveDiscordIntents } from './DiscordIntents';
+import {
+  DiscordMusicManager,
+  type MusicEventPayload,
+  type MusicPlayResult,
+  type MusicStatusSnapshot,
+  type MusicTrackInput,
+  type MusicTrackSnapshot,
+} from './DiscordMusicManager';
 
 const SLASH_OPTION_TYPES: Record<string, number> = {
   subcommand: 1, sub_command: 1, subcommand_group: 2, sub_command_group: 2,
@@ -240,10 +248,15 @@ export default class DiscordBot extends BotEvents implements IBot {
   private messageInteractions = new Map<string, string>();
   private answeredInteractions = new Set<string>();
   private clientDestroyed = false;
+  public musicManager: DiscordMusicManager;
 
   constructor(options: DiscordBotOptions = {}) {
     super();
     this.options = options;
+    this.musicManager = new DiscordMusicManager({
+      resolveGuild: (target) => this.resolveGuild(target),
+      onEvent: (event) => this.handleMusicEvent(event),
+    });
     this.discord = this.createClient(options.intents);
   }
 
@@ -464,6 +477,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     });
 
     client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+      this.musicManager.handleVoiceStateUpdate(oldState, newState, this.discord?.user?.id);
       const oldChannelId = oldState.channelId ? String(oldState.channelId) : undefined;
       const newChannelId = newState.channelId ? String(newState.channelId) : '';
       const action: 'join' | 'leave' | 'switch' | 'update' = !oldChannelId && newChannelId
@@ -535,6 +549,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     client.on(Events.Invalidated, () => {
       this.status = BotStatus.Offline;
       this.clientDestroyed = true;
+      this.musicManager.destroyAll();
       this.emit('stop', { isLogout: true, reason: 'invalidated' });
     });
 
@@ -808,6 +823,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     this.status = BotStatus.Offline;
     this.emit('reconnecting', {});
     this.clientDestroyed = true;
+    this.musicManager.destroyAll();
     try { await this.discord.destroy(); } catch {}
     this.discord = this.createClient(this.options.intents);
     await this.connect(this.auth);
@@ -816,6 +832,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   public async stop(_reason?: any): Promise<void> {
     this.status = BotStatus.Offline;
     this.clientDestroyed = true;
+    this.musicManager.destroyAll();
     try { await this.discord.destroy(); } catch {}
     this.emit('stop', { isLogout: false });
   }
@@ -823,6 +840,7 @@ export default class DiscordBot extends BotEvents implements IBot {
   public async logout(): Promise<void> {
     this.status = BotStatus.Offline;
     this.clientDestroyed = true;
+    this.musicManager.destroyAll();
     try { await this.discord.destroy(); } catch {}
     this.emit('stop', { isLogout: true });
   }
@@ -1718,5 +1736,147 @@ export default class DiscordBot extends BotEvents implements IBot {
     const tag = String(dUser.tag || username || id);
     const avatarUrl = typeof dUser.displayAvatarURL === 'function' ? (dUser.displayAvatarURL({ size: 512 }) || '') : '';
     return { id, username, name, global_name: globalName, tag, mention: `<@${id}>`, avatar_url: avatarUrl, bot: Boolean(dUser.bot) };
+  }
+
+  private assertVoiceIntent(): void {
+    const intents: any = this.discord?.options?.intents;
+    if (intents && typeof intents.has === 'function' && !intents.has(GatewayIntentBits.GuildVoiceStates)) {
+      throw new Error('Intent GuildVoiceStates não está ativada nas configurações do bot Discord.');
+    }
+  }
+
+  private async handleMusicEvent(event: MusicEventPayload): Promise<void> {
+    this.emit('discord-music', event);
+    if (!event.announceChannelId || !event.autoAdvance) return;
+
+    const channel: any = this.discord.channels.cache.get(event.announceChannelId)
+      ?? await this.discord.channels.fetch(event.announceChannelId).catch((): any => null);
+    if (!channel || typeof channel.send !== 'function') return;
+
+    if (event.action === 'start' && event.track) {
+      const t = event.track;
+      const embed = new EmbedBuilder()
+        .setColor(0x00d46a)
+        .setTitle('🎶 Tocando agora')
+        .setDescription(t.url ? `[**${t.title}**](${t.url})` : `**${t.title}**`)
+        .addFields(
+          { name: 'Artista / Canal', value: t.author || 'Desconhecido', inline: true },
+          { name: 'Duração', value: t.duration || '00:00', inline: true },
+          ...(t.requestedBy ? [{ name: 'Pedido por', value: t.requestedBy, inline: true }] : []),
+        );
+      if (t.thumbnail) embed.setThumbnail(t.thumbnail);
+      await channel.send({ embeds: [embed] }).catch(() => {});
+    } else if (event.action === 'end') {
+      await channel.send({
+        embeds: [
+          new EmbedBuilder()
+            .setColor(0x64748b)
+            .setDescription('⏹️ **Fila encerrada.** Adicione novas faixas com `!play` ou `/play`.'),
+        ],
+      }).catch(() => {});
+    } else if (event.action === 'error' && event.error) {
+      const title = event.track?.title ? `**${event.track.title}**` : 'a faixa atual';
+      await channel.send({
+        embeds: [
+          new EmbedBuilder()
+            .setColor(0xef4444)
+            .setDescription(`⚠️ Não foi possível reproduzir ${title}: ${event.error}`),
+        ],
+      }).catch(() => {});
+    }
+  }
+
+  public getMemberVoiceChannel(guildOrChannelId: string, userId: string): Promise<{
+    guildId: string;
+    channelId: string | null;
+    channelName: string;
+  }> {
+    return this.musicManager.getMemberVoiceChannelId(guildOrChannelId, userId);
+  }
+
+  public joinVoiceChannel(
+    guildOrChannelId: string,
+    voiceChannelId: string,
+    announceChannelId?: string,
+  ): Promise<{ guildId: string; channelId: string; channelName: string }> {
+    this.assertVoiceIntent();
+    return this.musicManager.joinVoice(guildOrChannelId, voiceChannelId, announceChannelId);
+  }
+
+  public leaveVoiceChannel(guildOrChannelId: string): Promise<boolean> {
+    return this.musicManager.leaveVoice(guildOrChannelId);
+  }
+
+  public playMusicTrack(
+    guildOrChannelId: string,
+    voiceChannelId: string,
+    track: MusicTrackInput,
+    options?: { announceChannelId?: string; front?: boolean; replaceCurrent?: boolean },
+  ): Promise<MusicPlayResult> {
+    this.assertVoiceIntent();
+    return this.musicManager.enqueueAndPlay(guildOrChannelId, voiceChannelId, track, options);
+  }
+
+  public pauseMusic(guildOrChannelId: string): Promise<boolean> {
+    return this.musicManager.pauseMusic(guildOrChannelId);
+  }
+
+  public resumeMusic(guildOrChannelId: string): Promise<boolean> {
+    return this.musicManager.resumeMusic(guildOrChannelId);
+  }
+
+  public togglePauseMusic(guildOrChannelId: string): Promise<{ paused: boolean }> {
+    return this.musicManager.togglePauseMusic(guildOrChannelId);
+  }
+
+  public skipMusic(guildOrChannelId: string, count?: number): Promise<{
+    skipped: MusicTrackSnapshot | null;
+    next: MusicTrackSnapshot | null;
+  }> {
+    return this.musicManager.skipMusic(guildOrChannelId, count);
+  }
+
+  public stopMusic(guildOrChannelId: string, disconnect?: boolean): Promise<boolean> {
+    return this.musicManager.stopMusic(guildOrChannelId, disconnect);
+  }
+
+  public setMusicVolume(guildOrChannelId: string, volumePercent: number): Promise<number> {
+    return this.musicManager.setMusicVolume(guildOrChannelId, volumePercent);
+  }
+
+  public setMusicLoop(guildOrChannelId: string, mode: string): Promise<'off' | 'track' | 'queue'> {
+    return this.musicManager.setMusicLoop(guildOrChannelId, mode);
+  }
+
+  public shuffleMusicQueue(guildOrChannelId: string): Promise<number> {
+    return this.musicManager.shuffleMusicQueue(guildOrChannelId);
+  }
+
+  public removeMusicQueueItem(guildOrChannelId: string, index: number): Promise<MusicTrackSnapshot | null> {
+    return this.musicManager.removeMusicQueueItem(guildOrChannelId, index);
+  }
+
+  public clearMusicQueue(guildOrChannelId: string): Promise<number> {
+    return this.musicManager.clearMusicQueue(guildOrChannelId);
+  }
+
+  public seekMusic(guildOrChannelId: string, seconds: number): Promise<MusicTrackSnapshot | null> {
+    return this.musicManager.seekMusic(guildOrChannelId, seconds);
+  }
+
+  public setMusicAnnounce(
+    guildOrChannelId: string,
+    channelId: string | null,
+    stayConnected?: boolean,
+  ): Promise<{ announceChannelId: string; stayConnected: boolean }> {
+    return this.musicManager.setMusicAnnounce(guildOrChannelId, channelId, stayConnected);
+  }
+
+  public getMusicStatus(guildOrChannelId: string): Promise<MusicStatusSnapshot> {
+    return this.musicManager.getMusicStatus(guildOrChannelId);
+  }
+
+  public getMusicQueue(guildOrChannelId: string): Promise<MusicTrackSnapshot[]> {
+    return this.musicManager.getMusicQueue(guildOrChannelId);
   }
 }

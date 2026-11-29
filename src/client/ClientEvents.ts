@@ -16,6 +16,7 @@ import type {
   DiscordInteractionEvent,
   DiscordMessageDeleteEvent,
   DiscordModalEvent,
+  DiscordMusicEvent,
   DiscordRoleUpdateEvent,
   DiscordVoiceEvent,
   GroupJoinRequestEvent,
@@ -209,6 +210,9 @@ export type ClientEventsMap = {
 
   /** [Discord] Cargo atualizado. */
   'discord-role-update': DiscordRoleUpdateEvent;
+
+  /** [Discord] Evento do player de música em canal de voz. */
+  'discord-music': DiscordMusicEvent;
 
   /**
    * Evento de erro ocorrido.

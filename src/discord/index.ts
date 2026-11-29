@@ -12,9 +12,25 @@ import {
   resolveDiscordIntents,
   type DiscordIntentKey,
 } from './DiscordIntents';
+import {
+  DiscordMusicManager,
+  buildProgressBar,
+  formatMusicDuration,
+  type DiscordMusicManagerDeps,
+  type MusicEventPayload,
+  type MusicLoopMode,
+  type MusicPlayResult,
+  type MusicResolvedStream,
+  type MusicStatusSnapshot,
+  type MusicTrackInput,
+  type MusicTrackSnapshot,
+} from './DiscordMusicManager';
 
 export {
   DiscordBot,
+  DiscordMusicManager,
+  buildProgressBar,
+  formatMusicDuration,
   buildDiscordComponentsV2,
   buildDiscordPayload,
   isComponentsV2Payload,
@@ -26,4 +42,15 @@ export {
   PRIVILEGED_DISCORD_INTENTS,
   resolveDiscordIntents,
 };
-export type { DiscordBotOptions, DiscordIntentKey };
+export type {
+  DiscordBotOptions,
+  DiscordIntentKey,
+  DiscordMusicManagerDeps,
+  MusicEventPayload,
+  MusicLoopMode,
+  MusicPlayResult,
+  MusicResolvedStream,
+  MusicStatusSnapshot,
+  MusicTrackInput,
+  MusicTrackSnapshot,
+};

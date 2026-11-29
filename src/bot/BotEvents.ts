@@ -14,6 +14,7 @@ import type {
   DiscordInteractionEvent,
   DiscordMessageDeleteEvent,
   DiscordModalEvent,
+  DiscordMusicEvent,
   DiscordRoleUpdateEvent,
   DiscordVoiceEvent,
   GroupJoinRequestEvent,
@@ -121,6 +122,8 @@ export type BotEventsMap = {
   'discord-message-delete': DiscordMessageDeleteEvent;
   /** [Discord] Cargo criado, editado ou apagado. */
   'discord-role-update': DiscordRoleUpdateEvent;
+  /** [Discord] Evento do player de música em canal de voz. */
+  'discord-music': DiscordMusicEvent;
   /** Ocorre quando um erro é detectado. */
   error: Error;
 };

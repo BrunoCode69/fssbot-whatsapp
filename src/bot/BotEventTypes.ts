@@ -277,3 +277,25 @@ export type DiscordRoleUpdateEvent = {
   role: { id: string; name: string; color: string };
   chat: Chat;
 };
+
+/** [Discord] Eventos do player de música/voz (`start`, `end`, `error`, `leave`). */
+export type DiscordMusicEvent = {
+  action: 'start' | 'end' | 'error' | 'leave';
+  guildId: string;
+  voiceChannelId: string;
+  announceChannelId: string;
+  autoAdvance: boolean;
+  track: {
+    id: string;
+    title: string;
+    author: string;
+    url: string;
+    thumbnail: string;
+    durationSec: number;
+    duration: string;
+    source: string;
+    requestedBy: string;
+    requestedById: string;
+  } | null;
+  error?: string;
+};

@@ -1605,6 +1605,60 @@ export default class Client<Bot extends IBot = IBot>
   public getDiscordUserInfo(userId: string): Promise<any> {
     return this.callBot("getDiscordUserInfo", userId);
   }
+  public getMemberVoiceChannel(guildOrChannelId: string, userId: string): Promise<any> {
+    return this.callBot("getMemberVoiceChannel", guildOrChannelId, userId);
+  }
+  public joinVoiceChannel(guildOrChannelId: string, voiceChannelId: string, announceChannelId?: string): Promise<any> {
+    return this.callBot("joinVoiceChannel", guildOrChannelId, voiceChannelId, announceChannelId);
+  }
+  public leaveVoiceChannel(guildOrChannelId: string): Promise<boolean> {
+    return this.callBot("leaveVoiceChannel", guildOrChannelId);
+  }
+  public playMusicTrack(guildOrChannelId: string, voiceChannelId: string, track: any, options?: any): Promise<any> {
+    return this.callBot("playMusicTrack", guildOrChannelId, voiceChannelId, track, options);
+  }
+  public pauseMusic(guildOrChannelId: string): Promise<boolean> {
+    return this.callBot("pauseMusic", guildOrChannelId);
+  }
+  public resumeMusic(guildOrChannelId: string): Promise<boolean> {
+    return this.callBot("resumeMusic", guildOrChannelId);
+  }
+  public togglePauseMusic(guildOrChannelId: string): Promise<{ paused: boolean }> {
+    return this.callBot("togglePauseMusic", guildOrChannelId);
+  }
+  public skipMusic(guildOrChannelId: string, count?: number): Promise<any> {
+    return this.callBot("skipMusic", guildOrChannelId, count);
+  }
+  public stopMusic(guildOrChannelId: string, disconnect?: boolean): Promise<boolean> {
+    return this.callBot("stopMusic", guildOrChannelId, disconnect);
+  }
+  public setMusicVolume(guildOrChannelId: string, volumePercent: number): Promise<number> {
+    return this.callBot("setMusicVolume", guildOrChannelId, volumePercent);
+  }
+  public setMusicLoop(guildOrChannelId: string, mode: string): Promise<string> {
+    return this.callBot("setMusicLoop", guildOrChannelId, mode);
+  }
+  public shuffleMusicQueue(guildOrChannelId: string): Promise<number> {
+    return this.callBot("shuffleMusicQueue", guildOrChannelId);
+  }
+  public removeMusicQueueItem(guildOrChannelId: string, index: number): Promise<any> {
+    return this.callBot("removeMusicQueueItem", guildOrChannelId, index);
+  }
+  public clearMusicQueue(guildOrChannelId: string): Promise<number> {
+    return this.callBot("clearMusicQueue", guildOrChannelId);
+  }
+  public seekMusic(guildOrChannelId: string, seconds: number): Promise<any> {
+    return this.callBot("seekMusic", guildOrChannelId, seconds);
+  }
+  public setMusicAnnounce(guildOrChannelId: string, channelId: string | null, stayConnected?: boolean): Promise<any> {
+    return this.callBot("setMusicAnnounce", guildOrChannelId, channelId, stayConnected);
+  }
+  public getMusicStatus(guildOrChannelId: string): Promise<any> {
+    return this.callBot("getMusicStatus", guildOrChannelId);
+  }
+  public getMusicQueue(guildOrChannelId: string): Promise<any[]> {
+    return this.callBot("getMusicQueue", guildOrChannelId);
+  }
 
   public static getClients(): Record<string, Client<IBot>> {
     if (
