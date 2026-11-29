@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { GatewayIntentBits } from 'discord.js';
+import { GatewayIntentBits, MessageFlags } from 'discord.js';
 import {
   ButtonMessage,
+  ButtonType,
   FileMessage,
   ListMessage,
   PollMessage,
@@ -273,5 +274,127 @@ describe('DiscordIntents e buildDiscordPayload', () => {
     const history = await bot.getChannelMessages("chan_1", 10);
     expect(history.map((m) => m.id)).toEqual(["m1", "m2"]);
     expect(history[0]?.is_bot).toBe(true);
+  });
+
+  test("serializa Components V2 completo (Container, Section, Gallery, File, Separator, Button/Select) com flags bitmask e limites", async () => {
+    const rowBtns = new ButtonMessage("123", "");
+    rowBtns.addReply("Confirmar", "ok_id", { style: "success" });
+    rowBtns.buttons.push({
+      type: ButtonType.Url,
+      text: "Site",
+      content: "https://bdfw.code69.solutions",
+    });
+
+    const selectMsg = new ListMessage("123", "");
+    selectMsg.setButton("Escolha uma categoria");
+    selectMsg.addCategory("Geral");
+    selectMsg.addItem(0, "VIP", "Plano VIP", "vip_plan");
+
+    const v2Message = new TextMessage("123", "texto legado ignorado no V2", {
+      extra: {
+        discordComponentsV2: {
+          __bdfw_discord_v2: "container",
+          color: "#5865f2",
+          spoiler: true,
+          children: [
+            {
+              type: "section",
+              texts: [
+                { content: "# Bem-vindo ao BDFW" },
+                { content: "Sistema **Components V2** ativo." },
+              ],
+              accessory: {
+                kind: "thumbnail",
+                media: "https://cdn.discordapp.com/embed/avatars/0.png",
+              },
+            },
+            { type: "separator", spacing: "large", divider: true },
+            {
+              type: "gallery",
+              items: [
+                { url: "https://cdn.discordapp.com/embed/avatars/1.png", description: "Banner", spoiler: false },
+                { fileData: Buffer.from("png-bytes"), fileName: "foto.png", spoiler: true },
+              ],
+            },
+            {
+              type: "file",
+              media: { fileData: Buffer.from("conteudo pdf"), fileName: "manual.pdf" },
+              spoiler: false,
+            },
+            { type: "buttons", buttonMsg: rowBtns },
+            { type: "select", selectMsg },
+          ],
+        },
+      },
+    });
+
+    const payload = buildDiscordPayload(v2Message);
+    expect(payload.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(payload.content).toBeUndefined();
+    expect(payload.embeds).toBeUndefined();
+    expect(payload.poll).toBeUndefined();
+    expect(payload.files).toHaveLength(2);
+    expect(payload.components).toHaveLength(1);
+
+    const containerJson = payload.components[0].toJSON();
+    expect(containerJson.type).toBe(17);
+    expect(containerJson.accent_color).toBe(0x5865f2);
+    expect(containerJson.spoiler).toBe(true);
+    expect(containerJson.components).toHaveLength(6);
+    expect(containerJson.components[0].type).toBe(9);
+    expect(containerJson.components[0].accessory.type).toBe(11);
+    expect(containerJson.components[1].type).toBe(14);
+    expect(containerJson.components[2].type).toBe(12);
+    expect(containerJson.components[2].items[1].media.url).toBe("attachment://foto.png");
+    expect(containerJson.components[3].type).toBe(13);
+    expect(containerJson.components[3].file.url).toBe("attachment://manual.pdf");
+
+    // Combina flags V2 + Ephemeral via bitmask sem sobrescrever IsComponentsV2
+    const bot = new DiscordBot({ intents: ["Guilds"] });
+    let capturedReply: any = null;
+    let capturedUpdate: any = null;
+    (bot as any).interactions.set("inter_v2", {
+      createdAt: Date.now(),
+      interaction: {
+        replied: false,
+        deferred: false,
+        reply: async (p: any) => { capturedReply = p; return p; },
+        update: async (p: any) => { capturedUpdate = p; return p; },
+      },
+    });
+
+    await bot.replyInteraction("inter_v2", v2Message, true);
+    expect(capturedReply.flags).toBe(MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral);
+    expect(capturedReply.content).toBeUndefined();
+    expect(capturedReply.embeds).toBeUndefined();
+
+    (bot as any).answeredInteractions.delete("inter_v2");
+    await bot.updateInteraction("inter_v2", v2Message);
+    expect(capturedUpdate.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(capturedUpdate.content).toBeUndefined();
+    expect(capturedUpdate.embeds).toBeUndefined();
+
+    // Limites do Discord: proíbe container dentro de container e > 4000 chars
+    expect(() =>
+      buildDiscordPayload(new TextMessage("123", "", {
+        extra: {
+          discordComponentsV2: {
+            __bdfw_discord_v2: "container",
+            children: [{ type: "container", children: [{ type: "text_display", content: "oi" }] }],
+          },
+        },
+      })),
+    ).toThrow(/dentro de outro/i);
+
+    expect(() =>
+      buildDiscordPayload(new TextMessage("123", "", {
+        extra: {
+          discordComponentsV2: {
+            __bdfw_discord_v2: "components",
+            children: [{ type: "text_display", content: "a".repeat(4001) }],
+          },
+        },
+      })),
+    ).toThrow(/4000/);
   });
 });

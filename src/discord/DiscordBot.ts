@@ -2,24 +2,17 @@ import {
   ActionRowBuilder,
   ActivityType,
   AttachmentBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelSelectMenuBuilder,
   ChannelType,
   Client as DiscordJSClient,
   EmbedBuilder,
   Events,
   GatewayIntentBits,
-  MentionableSelectMenuBuilder,
   MessageFlags,
   ModalBuilder,
   Partials,
   PermissionFlagsBits,
-  RoleSelectMenuBuilder,
-  StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
-  UserSelectMenuBuilder,
   WebhookClient,
   type Interaction,
   type Message as DiscordJSMessage,
@@ -29,7 +22,7 @@ import { BotStatus } from '../bot/BotStatus';
 import type IBot from '../bot/IBot';
 import type IAuth from '../client/IAuth';
 import AudioMessage from '../messages/AudioMessage';
-import ButtonMessage, { ButtonType } from '../messages/ButtonMessage';
+import ButtonMessage from '../messages/ButtonMessage';
 import ContactMessage from '../messages/ContactMessage';
 import FileMessage from '../messages/FileMessage';
 import ImageMessage from '../messages/ImageMessage';
@@ -59,6 +52,14 @@ import {
   isHttpUrl,
   toMediaNumber,
 } from '../utils/MediaUtils';
+import {
+  buildDiscordButtonRows,
+  buildDiscordComponentsV2,
+  buildDiscordSelectRow,
+  isComponentsV2Payload,
+  mergeMessageFlags,
+  parseDiscordColor,
+} from './DiscordComponentsV2';
 import { resolveDiscordIntents } from './DiscordIntents';
 
 const SLASH_OPTION_TYPES: Record<string, number> = {
@@ -83,22 +84,6 @@ export interface DiscordBotOptions {
   intents?: string[] | number | null;
 }
 
-const DISCORD_BUTTON_STYLES: Record<string, ButtonStyle> = {
-  primary: ButtonStyle.Primary,
-  blurple: ButtonStyle.Primary,
-  azul: ButtonStyle.Primary,
-  secondary: ButtonStyle.Secondary,
-  gray: ButtonStyle.Secondary,
-  cinza: ButtonStyle.Secondary,
-  success: ButtonStyle.Success,
-  green: ButtonStyle.Success,
-  verde: ButtonStyle.Success,
-  danger: ButtonStyle.Danger,
-  red: ButtonStyle.Danger,
-  vermelho: ButtonStyle.Danger,
-  link: ButtonStyle.Link,
-};
-
 const ACTIVITY_TYPES: Record<string, ActivityType> = {
   playing: ActivityType.Playing,
   jogando: ActivityType.Playing,
@@ -117,28 +102,9 @@ export function toDiscordEmbed(spec: any): EmbedBuilder {
   if (spec.title) embed.setTitle(String(spec.title).slice(0, 256));
   if (spec.description) embed.setDescription(String(spec.description).slice(0, 4096));
   if (spec.url) embed.setURL(String(spec.url));
-  if (spec.color !== undefined && spec.color !== '') {
-    const raw = String(spec.color).trim();
-    const namedKey = raw.toLowerCase();
-    const NAMED_COLORS: Record<string, number> = {
-      default: 0x000000, white: 0xffffff, branco: 0xffffff, aqua: 0x1abc9c, ciano: 0x1abc9c,
-      green: 0x57f287, verde: 0x57f287, blue: 0x3498db, azul: 0x3498db, yellow: 0xfee75c, amarelo: 0xfee75c,
-      purple: 0x9b59b6, roxo: 0x9b59b6, luminous_vivid_pink: 0xe91e63, fuchsia: 0xeb459e, rosa: 0xeb459e, pink: 0xeb459e,
-      gold: 0xf1c40f, dourado: 0xf1c40f, orange: 0xe67e22, laranja: 0xe67e22, red: 0xed4245, vermelho: 0xed4245,
-      grey: 0x95a5a6, gray: 0x95a5a6, cinza: 0x95a5a6, navy: 0x34495e, dark_aqua: 0x11806a, dark_green: 0x1f8b4c,
-      dark_blue: 0x206694, dark_purple: 0x71368a, dark_vivid_pink: 0xad1457, dark_gold: 0xc27c0e, dark_orange: 0xa84300,
-      dark_red: 0x992d22, dark_grey: 0x979c9f, darker_grey: 0x7f8c8d, light_grey: 0xbcc0c0,
-      blurple: 0x5865f2, greyple: 0x99aab5, dark_but_not_black: 0x2c2f33, black: 0x2c2f33, preto: 0x2c2f33, not_quite_black: 0x23272a,
-    };
-    if (namedKey === 'random') {
-      embed.setColor(Math.floor(Math.random() * 0x1000000));
-    } else if (NAMED_COLORS[namedKey] !== undefined) {
-      embed.setColor(NAMED_COLORS[namedKey]);
-    } else if (/^#?[0-9a-f]{6}$/i.test(raw)) {
-      embed.setColor(Number.parseInt(raw.replace(/^#/, ''), 16));
-    } else if (!Number.isNaN(Number(raw))) {
-      embed.setColor(Number(raw));
-    }
+  const parsedColor = parseDiscordColor(spec.color);
+  if (parsedColor !== null) {
+    embed.setColor(parsedColor);
   }
   if (spec.thumbnail) embed.setThumbnail(String(spec.thumbnail));
   if (spec.image) embed.setImage(String(spec.image));
@@ -177,50 +143,20 @@ export function toDiscordEmbed(spec: any): EmbedBuilder {
   return embed;
 }
 
-function buildDiscordSelectRow(listMsg: ListMessage, customIdOverride?: string): ActionRowBuilder<any> | null {
-  const selectType = String(listMsg.selectType || 'string').toLowerCase();
-  const customId = String(customIdOverride || listMsg.extra?.customId || listMsg.id || `select_${Date.now()}`).slice(0, 100);
-  const placeholder = String(listMsg.button || listMsg.title || 'Escolha uma opção').slice(0, 150);
-  const minValues = Math.max(0, Math.min(25, Number(listMsg.minValues ?? 1)));
-  const maxValues = Math.max(minValues || 1, Math.min(25, Number(listMsg.maxValues ?? 1)));
-
-  const row = new ActionRowBuilder<any>();
-  if (selectType === 'user') {
-    row.addComponents(new UserSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-  } else if (selectType === 'role') {
-    row.addComponents(new RoleSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-  } else if (selectType === 'channel') {
-    row.addComponents(new ChannelSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-  } else if (selectType === 'mentionable') {
-    row.addComponents(new MentionableSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(minValues).setMaxValues(maxValues));
-  } else {
-    const options = (listMsg.list || []).flatMap((sec) =>
-      (sec.items || []).map((item) => ({
-        label: String(item.title || item.id).slice(0, 100),
-        value: String(item.id || item.title).slice(0, 100),
-        ...(item.description ? { description: String(item.description).slice(0, 100) } : {}),
-        ...(item.emoji ? { emoji: String(item.emoji) } : {}),
-      })),
-    ).slice(0, 25);
-    if (options.length > 0) {
-      row.addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId(customId)
-          .setPlaceholder(placeholder)
-          .setMinValues(minValues)
-          .setMaxValues(Math.min(maxValues, options.length))
-          .addOptions(options),
-      );
-    }
-  }
-  return row.components.length > 0 ? row : null;
-}
-
 export function buildDiscordPayload(message: Message): Record<string, any> {
   const payload: Record<string, any> = {};
   const embeds: EmbedBuilder[] = [];
   const components: any[] = [];
   const files: AttachmentBuilder[] = [];
+
+  if (message.extra?.discordComponentsV2) {
+    const v2 = buildDiscordComponentsV2(message.extra.discordComponentsV2, files);
+    payload.components = v2.components;
+    if (v2.files.length > 0) payload.files = v2.files;
+    const flags = mergeMessageFlags(message.extra?.flags, MessageFlags.IsComponentsV2);
+    if (flags !== undefined) payload.flags = flags;
+    return payload;
+  }
 
   if (Array.isArray(message.extra?.discordEmbeds)) {
     for (const spec of message.extra.discordEmbeds.slice(0, 10)) {
@@ -257,51 +193,7 @@ export function buildDiscordPayload(message: Message): Record<string, any> {
   }
 
   if (message instanceof ButtonMessage || message.type === MessageType.Button) {
-    const btnMsg = message as ButtonMessage;
-    const buttons = (btnMsg.buttons || []).slice(0, 25);
-    const hasExplicitRows = buttons.some((b) => typeof b.row === 'number');
-    const buildBtn = (btn: any, idx: number): ButtonBuilder => {
-      const builder = new ButtonBuilder();
-      let hasEmoji = false;
-      if (btn.emoji) {
-        try { builder.setEmoji(btn.emoji); hasEmoji = true; } catch {}
-      }
-      const rawLabel = String(btn.text ?? '');
-      if (rawLabel.trim() !== '') builder.setLabel(rawLabel.slice(0, 80));
-      else if (!hasEmoji) builder.setLabel('Botão');
-      if (btn.disabled) builder.setDisabled(true);
-      if (btn.type === ButtonType.Url) {
-        builder.setStyle(ButtonStyle.Link).setURL(String(btn.content || 'https://discord.com'));
-      } else {
-        const styleKey = String(btn.style || 'primary').toLowerCase();
-        builder
-          .setStyle(DISCORD_BUTTON_STYLES[styleKey] ?? ButtonStyle.Primary)
-          .setCustomId(String(btn.content || btn.text || `btn_${idx}`).slice(0, 100));
-      }
-      return builder;
-    };
-    if (!hasExplicitRows) {
-      for (let i = 0; i < buttons.length && components.length < 5; i += 5) {
-        const row = new ActionRowBuilder<ButtonBuilder>();
-        buttons.slice(i, i + 5).forEach((btn, idx) => row.addComponents(buildBtn(btn, i + idx)));
-        if (row.components.length > 0) components.push(row);
-      }
-    } else {
-      const grouped = new Map<number, any[]>();
-      buttons.forEach((btn, idx) => {
-        const r = btn.row ?? 0;
-        const list = grouped.get(r) || [];
-        list.push({ btn, idx });
-        grouped.set(r, list);
-      });
-      for (const list of grouped.values()) {
-        for (let i = 0; i < list.length && components.length < 5; i += 5) {
-          const row = new ActionRowBuilder<ButtonBuilder>();
-          for (const item of list.slice(i, i + 5)) row.addComponents(buildBtn(item.btn, item.idx));
-          if (row.components.length > 0) components.push(row);
-        }
-      }
-    }
+    components.push(...buildDiscordButtonRows(message as ButtonMessage, 5));
   }
 
   if (message instanceof ListMessage || message.type === MessageType.List) {
@@ -938,7 +830,7 @@ export default class DiscordBot extends BotEvents implements IBot {
     if (stored && (message.extra?.replyAsInteraction || message.mention?.extra?.isSlashCommand)) {
       this.answeredInteractions.add(interactionId);
       if (message.extra?.ephemeral) {
-        payload.flags = MessageFlags.Ephemeral;
+        payload.flags = mergeMessageFlags(payload.flags, MessageFlags.Ephemeral);
       }
       try {
         let sent: any;
@@ -1004,9 +896,14 @@ export default class DiscordBot extends BotEvents implements IBot {
         payload.files = [...(payload.files || []), new AttachmentBuilder(source as any, { name: String(fileName) })];
         if (payload.content === '​' && !message.text) delete payload.content;
       }
-      if ((mediaMsg as any).caption && !payload.content) {
+      if ((mediaMsg as any).caption && !payload.content && !isComponentsV2Payload(payload)) {
         payload.content = String((mediaMsg as any).caption).slice(0, 2000);
       }
+    }
+    if (isComponentsV2Payload(payload)) {
+      delete payload.content;
+      delete payload.embeds;
+      delete payload.poll;
     }
     return payload;
   }
@@ -1032,10 +929,12 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   public async editMessage(message: Message): Promise<void> {
     const payload = await this.preparePayloadWithMedia(message);
-    if (!payload.embeds) payload.embeds = [];
-    if (!payload.components) payload.components = [];
-    if (payload.content === undefined) {
-      payload.content = typeof message.text === 'string' ? message.text.slice(0, 2000) : '';
+    if (!isComponentsV2Payload(payload)) {
+      if (!payload.embeds) payload.embeds = [];
+      if (!payload.components) payload.components = [];
+      if (payload.content === undefined) {
+        payload.content = typeof message.text === 'string' ? message.text.slice(0, 2000) : '';
+      }
     }
 
     const interactionId = String(message.extra?.interactionId || '');
@@ -1330,7 +1229,9 @@ export default class DiscordBot extends BotEvents implements IBot {
     const payload = typeof contentOrPayload === 'string'
       ? { content: contentOrPayload }
       : buildDiscordPayload(contentOrPayload);
-    if (ephemeral) payload.flags = MessageFlags.Ephemeral;
+    if (ephemeral || (typeof contentOrPayload === 'object' && contentOrPayload?.extra?.ephemeral)) {
+      payload.flags = mergeMessageFlags(payload.flags, MessageFlags.Ephemeral);
+    }
     if (stored.replied || stored.deferred) {
       return await stored.followUp(payload).catch(() => stored.editReply(payload));
     }
@@ -1343,7 +1244,12 @@ export default class DiscordBot extends BotEvents implements IBot {
     this.answeredInteractions.add(String(interactionId));
     const payload = typeof contentOrPayload === 'string'
       ? { content: contentOrPayload, embeds: [], components: [] }
-      : { embeds: [], components: [], content: '', ...buildDiscordPayload(contentOrPayload) };
+      : (() => {
+          const built = buildDiscordPayload(contentOrPayload);
+          return isComponentsV2Payload(built)
+            ? built
+            : { embeds: [], components: [], content: '', ...built };
+        })();
     if (typeof stored.update === 'function' && !stored.replied && !stored.deferred) {
       return await stored.update(payload);
     }
@@ -1590,6 +1496,7 @@ export default class DiscordBot extends BotEvents implements IBot {
       : buildDiscordPayload(contentOrEmbed);
     return await webhook.send({
       ...payload,
+      ...(isComponentsV2Payload(payload) ? { withComponents: true } : {}),
       ...(username ? { username: String(username) } : {}),
       ...(avatarURL ? { avatarURL: String(avatarURL) } : {}),
     });
