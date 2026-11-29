@@ -1578,6 +1578,12 @@ export default class Client<Bot extends IBot = IBot>
   public getServerAdmins(guildOrChannelId: string): Promise<string[]> {
     return this.callBot('getServerAdmins', guildOrChannelId);
   }
+  public getServerChannels(guildOrChannelId: string, typeFilter?: string): Promise<string[]> {
+    return this.callBot('getServerChannels', guildOrChannelId, typeFilter);
+  }
+  public getServerRoles(guildOrChannelId: string, filter?: string): Promise<string[]> {
+    return this.callBot('getServerRoles', guildOrChannelId, filter);
+  }
   public getServerInvite(guildOrChannelId: string): Promise<string> {
     return this.callBot('getServerInvite', guildOrChannelId);
   }

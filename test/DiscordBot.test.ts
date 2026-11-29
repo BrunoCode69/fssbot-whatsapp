@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { GatewayIntentBits, MessageFlags } from 'discord.js';
+import { ChannelType, GatewayIntentBits, MessageFlags } from 'discord.js';
 import {
   ButtonMessage,
   ButtonType,
@@ -396,5 +396,42 @@ describe('DiscordIntents e buildDiscordPayload', () => {
         },
       })),
     ).toThrow(/4000/);
+  });
+
+  test("lista canais (filhos antes de categorias, deletable) e cargos (excluindo @everyone, managed e não editáveis)", async () => {
+    const bot = new DiscordBot({ intents: ["Guilds"] });
+    const mockGuild: any = {
+      id: "g_1",
+      features: ["COMMUNITY"],
+      rulesChannelId: "ch_rules",
+      publicUpdatesChannelId: null,
+      safetyAlertsChannelId: null,
+      channels: {
+        fetch: async () => new Map([
+          ["cat_1", { id: "cat_1", type: ChannelType.GuildCategory, rawPosition: 0, deletable: true }],
+          ["ch_text", { id: "ch_text", type: ChannelType.GuildText, rawPosition: 2, deletable: true }],
+          ["ch_voice", { id: "ch_voice", type: ChannelType.GuildVoice, rawPosition: 1, deletable: true }],
+          ["ch_rules", { id: "ch_rules", type: ChannelType.GuildText, rawPosition: 0, deletable: true }],
+          ["ch_locked", { id: "ch_locked", type: ChannelType.GuildText, rawPosition: 3, deletable: false }],
+        ]),
+      },
+      roles: {
+        fetch: async () => new Map([
+          ["g_1", { id: "g_1", name: "@everyone", position: 0, managed: false, editable: false }],
+          ["r_managed", { id: "r_managed", name: "BDFW - Bot", position: 1, managed: true, editable: false }],
+          ["r_high", { id: "r_high", name: "Admin Supremo", position: 5, managed: false, editable: false }],
+          ["r_vip", { id: "r_vip", name: "VIP", position: 2, managed: false, editable: true }],
+          ["r_mod", { id: "r_mod", name: "Mod", position: 3, managed: false, editable: true }],
+        ]),
+      },
+    };
+    (bot as any).resolveGuild = async () => mockGuild;
+
+    expect(await bot.getServerChannels("g_1")).toEqual(["ch_rules", "ch_voice", "ch_text", "ch_locked", "cat_1"]);
+    expect(await bot.getServerChannels("g_1", "deletable")).toEqual(["ch_voice", "ch_text", "cat_1"]);
+    expect(await bot.getServerChannels("g_1", "category")).toEqual(["cat_1"]);
+    expect(await bot.getServerChannels("g_1", "text")).toEqual(["ch_rules", "ch_text", "ch_locked"]);
+    expect(await bot.getServerRoles("g_1")).toEqual(["r_managed", "r_vip", "r_mod", "r_high"]);
+    expect(await bot.getServerRoles("g_1", "deletable")).toEqual(["r_vip", "r_mod"]);
   });
 });

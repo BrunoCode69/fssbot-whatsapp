@@ -1406,8 +1406,13 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   public async deleteGuildRole(guildOrChannelId: string, roleId: string): Promise<void> {
     const guild = await this.resolveGuild(guildOrChannelId);
-    const role = await guild.roles.fetch(String(roleId));
-    if (role) await role.delete();
+    const role = await guild.roles.fetch(String(roleId)).catch((): any => null);
+    if (!role) return;
+    try {
+      await role.delete();
+    } catch (error: any) {
+      if (error?.code !== 10011) throw error;
+    }
   }
 
   public async userHasPermission(guildOrChannelId: string, userId: string, permission: string): Promise<boolean> {
@@ -1477,7 +1482,12 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   public async deleteGuildChannel(channelId: string): Promise<void> {
     const ch: any = await this.discord.channels.fetch(String(channelId)).catch((): any => null);
-    if (ch?.delete) await ch.delete();
+    if (!ch?.delete) return;
+    try {
+      await ch.delete();
+    } catch (error: any) {
+      if (error?.code !== 10003) throw error;
+    }
   }
 
   public async setChannelTopic(channelId: string, topic: string): Promise<void> {
@@ -1594,6 +1604,62 @@ export default class DiscordBot extends BotEvents implements IBot {
         || m.permissions?.has(PermissionFlagsBits.ManageGuild)
       ))
       .map((m: any) => String(m.id));
+  }
+
+  public async getServerChannels(guildOrChannelId: string, typeFilter: string = 'all'): Promise<string[]> {
+    const guild = await this.resolveGuild(guildOrChannelId);
+    const fetched = await guild.channels.fetch().catch(() => guild.channels.cache);
+    const allChannels = Array.from(fetched?.values?.() || []).filter(Boolean) as any[];
+    const norm = String(typeFilter || 'all').trim().toLowerCase();
+    const typeMap: Record<string, ChannelType[]> = {
+      text: [ChannelType.GuildText],
+      voice: [ChannelType.GuildVoice],
+      category: [ChannelType.GuildCategory],
+      forum: [ChannelType.GuildForum],
+      announcement: [ChannelType.GuildAnnouncement],
+      stage: [ChannelType.GuildStageVoice],
+    };
+    let filtered = allChannels;
+    if (norm === 'channels' || norm === 'non_category' || norm === 'no_category') {
+      filtered = allChannels.filter((c) => c.type !== ChannelType.GuildCategory);
+    } else if (norm === 'deletable') {
+      const isCommunity = Array.isArray(guild.features) && guild.features.includes('COMMUNITY');
+      const protectedIds = isCommunity
+        ? new Set([guild.rulesChannelId, guild.publicUpdatesChannelId, guild.safetyAlertsChannelId].filter(Boolean).map(String))
+        : new Set<string>();
+      filtered = allChannels.filter((c) => !protectedIds.has(String(c.id)) && c.deletable !== false);
+    } else if (norm && norm !== 'all' && typeMap[norm]) {
+      const allowed = typeMap[norm];
+      filtered = allChannels.filter((c) => allowed.includes(c.type));
+    }
+    filtered.sort((a, b) => {
+      const aCat = a.type === ChannelType.GuildCategory ? 1 : 0;
+      const bCat = b.type === ChannelType.GuildCategory ? 1 : 0;
+      if (aCat !== bCat) return aCat - bCat;
+      return Number(a.rawPosition ?? a.position ?? 0) - Number(b.rawPosition ?? b.position ?? 0);
+    });
+    return filtered.map((c) => String(c.id));
+  }
+
+  public async getServerRoles(guildOrChannelId: string, filter: string = 'all'): Promise<string[]> {
+    const guild = await this.resolveGuild(guildOrChannelId);
+    const fetched = await guild.roles.fetch().catch(() => guild.roles.cache);
+    const norm = String(filter || 'all').trim().toLowerCase();
+    const botMember = guild.members?.me || (this.id ? await guild.members?.fetch?.(this.id).catch((): any => null) : null);
+    const botHighest = botMember?.roles?.highest;
+    const isDeletable = (role: any): boolean => {
+      if (!role || String(role.id) === String(guild.id) || role.managed) return false;
+      if (typeof role.editable === 'boolean') return role.editable;
+      if (botHighest && typeof botHighest.comparePositionTo === 'function') {
+        return botHighest.comparePositionTo(role) > 0;
+      }
+      return true;
+    };
+    const roles = Array.from(fetched?.values?.() || [])
+      .filter((r: any) => r && String(r.id) !== String(guild.id))
+      .filter((r: any) => (norm === 'deletable' || norm === 'editable' ? isDeletable(r) : true));
+    roles.sort((a: any, b: any) => Number(a.position ?? 0) - Number(b.position ?? 0));
+    return roles.map((r: any) => String(r.id));
   }
 
   public async getServerInvite(guildOrChannelId: string): Promise<string> {
