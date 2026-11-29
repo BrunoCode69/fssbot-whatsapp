@@ -37,6 +37,12 @@ export type BotEventsMap = {
   /** Ocorre quando o bot é conectado. */
   open: {
     isNewLogin: boolean;
+    guildId?: string;
+    guildName?: string;
+    guildOwnerId?: string;
+    guildMemberCount?: number;
+    guildIconUrl?: string;
+    [key: string]: unknown;
   };
   /** Ocorre quando o bot está reconectando. */
   reconnecting: object;

@@ -310,7 +310,11 @@ export default class DiscordBot extends BotEvents implements IBot {
       this.name = String(readyClient.user?.username || '');
       this.profileUrl = readyClient.user?.displayAvatarURL() || '';
       this.status = BotStatus.Online;
-      this.emit('open', { isNewLogin: false });
+      const primaryGuild = readyClient.guilds.cache.first();
+      this.emit('open', {
+        isNewLogin: false,
+        ...(primaryGuild ? this.buildGuildMeta(primaryGuild) : {}),
+      });
     });
 
     client.on(Events.MessageCreate, async (dMsg) => {
