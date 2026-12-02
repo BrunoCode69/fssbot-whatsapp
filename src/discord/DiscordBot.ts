@@ -6,13 +6,19 @@ import {
   Client as DiscordJSClient,
   EmbedBuilder,
   Events,
+  ForumChannel,
   GatewayIntentBits,
   MessageFlags,
   ModalBuilder,
+  NewsChannel,
   Partials,
   PermissionFlagsBits,
+  StageChannel,
+  TextChannel,
   TextInputBuilder,
   TextInputStyle,
+  ThreadChannel,
+  VoiceChannel,
   WebhookClient,
   type Interaction,
   type Message as DiscordJSMessage,
@@ -1878,5 +1884,1006 @@ export default class DiscordBot extends BotEvents implements IBot {
 
   public getMusicQueue(guildOrChannelId: string): Promise<MusicTrackSnapshot[]> {
     return this.musicManager.getMusicQueue(guildOrChannelId);
+  }
+
+
+  // ==================== NEW FUNCTIONS - USER INFORMATION ====================
+
+  public async getUserInfo(userId: string, guildId?: string): Promise<any> {
+    try {
+      const user = await this.discord.users.fetch(String(userId));
+      const info: any = {
+        id: String(user.id),
+        username: String(user.username || ''),
+        discriminator: String(user.discriminator || '0'),
+        globalName: String(user.globalName || user.username || ''),
+        bot: Boolean(user.bot),
+        system: Boolean(user.system),
+        flags: user.flags?.bitfield || 0,
+        avatar: user.displayAvatarURL({ size: 512 }) || '',
+        banner: user.bannerURL({ size: 1024 }) || null,
+        accentColor: user.hexAccentColor || null,
+        createdAt: user.createdAt?.toISOString() || '',
+        createdTimestamp: user.createdTimestamp || 0,
+      };
+
+      if (guildId) {
+        try {
+          const guild = await this.resolveGuild(guildId);
+          const member = await guild.members.fetch(String(userId));
+          info.nickname = member.nickname || null;
+          info.joinedAt = member.joinedAt?.toISOString() || null;
+          info.joinedTimestamp = member.joinedTimestamp || null;
+          info.roles = member.roles.cache.map((r: any) => String(r.id));
+          info.permissions = member.permissions.bitfield.toString();
+        } catch {}
+      }
+
+      return info;
+    } catch (error) {
+      throw new Error(`getUserInfo: Falha ao buscar informações do usuário ${userId}`);
+    }
+  }
+
+  public async getUserAvatar(userId: string, size: number = 128): Promise<string> {
+    try {
+      const user = await this.discord.users.fetch(String(userId));
+      const validSize = Math.min(4096, Math.max(16, Math.floor(size)));
+      return user.displayAvatarURL({ size: validSize as any }) || '';
+    } catch (error) {
+      throw new Error(`getUserAvatar: Falha ao buscar avatar do usuário ${userId}`);
+    }
+  }
+
+  public async getUserBanner(userId: string, size: number = 512): Promise<string> {
+    try {
+      const user = await this.discord.users.fetch(String(userId), { force: true });
+      if (!user.banner) return '';
+      const validSize = Math.min(4096, Math.max(16, Math.floor(size)));
+      return user.bannerURL({ size: validSize as any }) || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  public async getUserCreatedAt(userId: string): Promise<number> {
+    try {
+      const user = await this.discord.users.fetch(String(userId));
+      return user.createdTimestamp || 0;
+    } catch (error) {
+      throw new Error(`getUserCreatedAt: Falha ao buscar data de criação do usuário ${userId}`);
+    }
+  }
+
+  public async getUserJoinedAt(guildId: string, userId: string): Promise<number> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const member = await guild.members.fetch(String(userId));
+      return member.joinedTimestamp || 0;
+    } catch (error) {
+      throw new Error(`getUserJoinedAt: Falha ao buscar data de entrada do usuário ${userId}`);
+    }
+  }
+
+  public async findUser(query: string, guildId?: string): Promise<string> {
+    try {
+      const searchQuery = String(query).trim().toLowerCase();
+      
+      if (guildId) {
+        const guild = await this.resolveGuild(guildId);
+        const members = await guild.members.fetch().catch(() => guild.members.cache);
+        
+        for (const [id, member] of members) {
+          const username = member.user.username.toLowerCase();
+          const globalName = (member.user.globalName || '').toLowerCase();
+          const tag = `${member.user.username}#${member.user.discriminator}`.toLowerCase();
+          const nickname = (member.nickname || '').toLowerCase();
+          
+          if (username === searchQuery || tag === searchQuery || 
+              globalName === searchQuery || nickname === searchQuery) {
+            return String(id);
+          }
+        }
+        
+        for (const [id, member] of members) {
+          const username = member.user.username.toLowerCase();
+          const globalName = (member.user.globalName || '').toLowerCase();
+          const nickname = (member.nickname || '').toLowerCase();
+          
+          if (username.includes(searchQuery) || globalName.includes(searchQuery) || 
+              nickname.includes(searchQuery)) {
+            return String(id);
+          }
+        }
+      } else {
+        for (const [id, user] of this.discord.users.cache) {
+          const username = user.username.toLowerCase();
+          const globalName = (user.globalName || '').toLowerCase();
+          const tag = `${user.username}#${user.discriminator}`.toLowerCase();
+          
+          if (username === searchQuery || tag === searchQuery || globalName === searchQuery) {
+            return String(id);
+          }
+        }
+      }
+      
+      return '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - SERVER INFORMATION ====================
+
+  public async getServerInfo(guildId: string): Promise<any> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      
+      return {
+        id: String(guild.id),
+        name: String(guild.name),
+        description: guild.description || '',
+        icon: guild.iconURL({ size: 512 }) || '',
+        iconHash: guild.icon || null,
+        banner: guild.bannerURL({ size: 1024 }) || null,
+        splash: guild.splashURL({ size: 1024 }) || null,
+        discoverySplash: guild.discoverySplashURL({ size: 1024 }) || null,
+        ownerId: String(guild.ownerId),
+        region: guild.preferredLocale || '',
+        afkChannelId: guild.afkChannelId ? String(guild.afkChannelId) : null,
+        afkTimeout: guild.afkTimeout || 0,
+        systemChannelId: guild.systemChannelId ? String(guild.systemChannelId) : null,
+        rulesChannelId: guild.rulesChannelId ? String(guild.rulesChannelId) : null,
+        publicUpdatesChannelId: guild.publicUpdatesChannelId ? String(guild.publicUpdatesChannelId) : null,
+        verificationLevel: guild.verificationLevel || 0,
+        explicitContentFilter: guild.explicitContentFilter || 0,
+        mfaLevel: guild.mfaLevel || 0,
+        premiumTier: guild.premiumTier || 0,
+        premiumSubscriptionCount: guild.premiumSubscriptionCount || 0,
+        memberCount: guild.memberCount || 0,
+        maxMembers: guild.maxMembers || 0,
+        maxVideoChannelUsers: guild.maxVideoChannelUsers || 0,
+        approximateMemberCount: guild.approximateMemberCount || null,
+        approximatePresenceCount: guild.approximatePresenceCount || null,
+        vanityURLCode: guild.vanityURLCode || null,
+        features: guild.features || [],
+        createdAt: guild.createdAt?.toISOString() || '',
+        createdTimestamp: guild.createdTimestamp || 0,
+      };
+    } catch (error) {
+      throw new Error(`getServerInfo: Falha ao buscar informações do servidor ${guildId}`);
+    }
+  }
+
+  public async getBotServers(): Promise<string[]> {
+    return Array.from(this.discord.guilds.cache.keys()).map(String);
+  }
+
+  // ==================== NEW FUNCTIONS - PERMISSIONS ====================
+
+  public async getUserPermissions(guildId: string, userId: string): Promise<string[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const member = await guild.members.fetch(String(userId));
+      
+      const perms = [];
+      for (const [perm, has] of Object.entries(PermissionFlagsBits)) {
+        if (typeof has === 'bigint' && member.permissions.has(has)) {
+          perms.push(perm);
+        }
+      }
+      
+      return perms;
+    } catch (error) {
+      throw new Error(`getUserPermissions: Falha ao buscar permissões do usuário ${userId}`);
+    }
+  }
+
+  public async getRolePermissions(guildId: string, roleId: string): Promise<string[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const role = await guild.roles.fetch(String(roleId));
+      
+      if (!role) {
+        throw new Error('Cargo não encontrado');
+      }
+      
+      const perms = [];
+      for (const [perm, has] of Object.entries(PermissionFlagsBits)) {
+        if (typeof has === 'bigint' && role.permissions.has(has)) {
+          perms.push(perm);
+        }
+      }
+      
+      return perms;
+    } catch (error) {
+      throw new Error(`getRolePermissions: Falha ao buscar permissões do cargo ${roleId}`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - AUDIT LOG ====================
+
+  public async getAuditLog(guildId: string, actionType?: string, limit: number = 50): Promise<any[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const validLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+      
+      const options: any = { limit: validLimit };
+      
+      const actionMap: Record<string, any> = {
+        'GUILD_UPDATE': 1, 'CHANNEL_CREATE': 10, 'CHANNEL_UPDATE': 11, 'CHANNEL_DELETE': 12,
+        'MEMBER_KICK': 20, 'MEMBER_BAN_ADD': 22, 'MEMBER_BAN_REMOVE': 23, 'MEMBER_UPDATE': 24,
+        'ROLE_CREATE': 30, 'ROLE_UPDATE': 31, 'ROLE_DELETE': 32,
+        'MESSAGE_DELETE': 72, 'MESSAGE_BULK_DELETE': 73,
+      };
+      
+      if (actionType && actionMap[actionType.toUpperCase()]) {
+        options.type = actionMap[actionType.toUpperCase()];
+      }
+      
+      const auditLogs = await guild.fetchAuditLogs(options);
+      
+      return auditLogs.entries.map((entry: any) => ({
+        id: String(entry.id),
+        action: entry.action,
+        actionType: entry.actionType,
+        targetId: entry.targetId ? String(entry.targetId) : null,
+        targetType: entry.targetType,
+        executorId: entry.executorId ? String(entry.executorId) : null,
+        reason: entry.reason || null,
+        createdAt: entry.createdAt?.toISOString() || '',
+        createdTimestamp: entry.createdTimestamp || 0,
+        changes: entry.changes || [],
+      }));
+    } catch (error) {
+      throw new Error(`getAuditLog: Falha ao buscar logs de auditoria`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - EMOJIS ====================
+
+  public async getServerEmojis(guildId: string): Promise<string[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const emojis = await guild.emojis.fetch().catch(() => guild.emojis.cache);
+      return Array.from(emojis.keys()).map(String);
+    } catch (error) {
+      throw new Error(`getServerEmojis: Falha ao buscar emojis do servidor`);
+    }
+  }
+
+  public async createEmoji(guildId: string, name: string, image: Buffer, roles?: string[]): Promise<string> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const emojiName = String(name).trim().replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 32);
+      
+      if (!emojiName) {
+        throw new Error('Nome do emoji inválido');
+      }
+      
+      const options: any = { name: emojiName, attachment: image };
+      
+      if (roles && Array.isArray(roles) && roles.length > 0) {
+        options.roles = roles.map(String);
+      }
+      
+      const emoji = await guild.emojis.create(options);
+      return String(emoji.id);
+    } catch (error) {
+      throw new Error(`createEmoji: Falha ao criar emoji - ${error}`);
+    }
+  }
+
+  public async deleteEmoji(guildId: string, emojiId: string): Promise<void> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const emoji = await guild.emojis.fetch(String(emojiId));
+      
+      if (!emoji) {
+        throw new Error('Emoji não encontrado');
+      }
+      
+      await emoji.delete();
+    } catch (error) {
+      throw new Error(`deleteEmoji: Falha ao deletar emoji ${emojiId}`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - STICKERS ====================
+
+  public async getServerStickers(guildId: string): Promise<string[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const stickers = await guild.stickers.fetch().catch(() => guild.stickers.cache);
+      return Array.from(stickers.keys()).map(String);
+    } catch (error) {
+      throw new Error(`getServerStickers: Falha ao buscar stickers do servidor`);
+    }
+  }
+
+  public async createSticker(guildId: string, name: string, description: string, tags: string, image: Buffer): Promise<string> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      
+      const options: any = {
+        name: String(name).slice(0, 30),
+        description: String(description).slice(0, 100) || name,
+        tags: String(tags).slice(0, 200),
+        file: image,
+      };
+      
+      const sticker = await guild.stickers.create(options);
+      return String(sticker.id);
+    } catch (error) {
+      throw new Error(`createSticker: Falha ao criar sticker - ${error}`);
+    }
+  }
+
+  public async deleteSticker(guildId: string, stickerId: string): Promise<void> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const sticker = await guild.stickers.fetch(String(stickerId));
+      
+      if (!sticker) {
+        throw new Error('Sticker não encontrado');
+      }
+      
+      await sticker.delete();
+    } catch (error) {
+      throw new Error(`deleteSticker: Falha ao deletar sticker ${stickerId}`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - SCHEDULED EVENTS ====================
+
+  public async createScheduledEvent(
+    guildId: string,
+    name: string,
+    description: string,
+    startTime: string,
+    endTime?: string,
+    location?: string
+  ): Promise<string> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      
+      const options: any = {
+        name: String(name).slice(0, 100),
+        description: String(description).slice(0, 1000),
+        scheduledStartTime: new Date(startTime),
+        privacyLevel: 2,
+        entityType: location ? 2 : 3,
+      };
+      
+      if (endTime) {
+        options.scheduledEndTime = new Date(endTime);
+      }
+      
+      if (location) {
+        const channelId = String(location).replace(/[<#>]/g, '');
+        if (/^\d{15,22}$/.test(channelId)) {
+          options.channel = channelId;
+          options.entityType = 2;
+        } else {
+          options.entityMetadata = { location: String(location).slice(0, 100) };
+          options.entityType = 3;
+        }
+      } else {
+        options.entityMetadata = { location: 'Discord' };
+        options.entityType = 3;
+      }
+      
+      const event = await guild.scheduledEvents.create(options);
+      return String(event.id);
+    } catch (error) {
+      throw new Error(`createScheduledEvent: Falha ao criar evento - ${error}`);
+    }
+  }
+
+  public async getServerEvents(guildId: string): Promise<any[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const events = await guild.scheduledEvents.fetch().catch(() => guild.scheduledEvents.cache);
+      
+      return Array.from(events.values()).map((event: any) => ({
+        id: String(event.id),
+        name: String(event.name),
+        description: event.description || '',
+        scheduledStartTime: event.scheduledStartAt?.toISOString() || '',
+        scheduledEndTime: event.scheduledEndAt?.toISOString() || null,
+        privacyLevel: event.privacyLevel,
+        status: event.status,
+        entityType: event.entityType,
+        entityId: event.entityId ? String(event.entityId) : null,
+        userCount: event.userCount || 0,
+        creatorId: event.creatorId ? String(event.creatorId) : null,
+        location: event.entityMetadata?.location || null,
+        image: event.coverImageURL() || null,
+      }));
+    } catch (error) {
+      throw new Error(`getServerEvents: Falha ao buscar eventos do servidor`);
+    }
+  }
+
+  public async deleteScheduledEvent(guildId: string, eventId: string): Promise<void> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const event = await guild.scheduledEvents.fetch(String(eventId));
+      
+      if (!event) {
+        throw new Error('Evento não encontrado');
+      }
+      
+      await event.delete();
+    } catch (error) {
+      throw new Error(`deleteScheduledEvent: Falha ao deletar evento ${eventId}`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - AUTOMOD ====================
+
+  public async createAutoModRule(
+    guildId: string,
+    name: string,
+    eventType: string,
+    triggerType: string,
+    actions: any
+  ): Promise<string> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      
+      const triggerTypeMap: Record<string, number> = {
+        'keyword': 1, 'spam': 3, 'keyword_preset': 4, 'mention_spam': 5,
+      };
+      
+      const presetTypeMap: Record<string, number> = {
+        'profanity': 1, 'sexual_content': 2, 'slurs': 3,
+      };
+      
+      const options: any = {
+        name: String(name).slice(0, 100),
+        eventType: 1,
+        triggerType: triggerTypeMap[String(triggerType).toLowerCase()] || 1,
+        actions: [],
+      };
+      
+      let parsedActions = actions;
+      if (typeof actions === 'string') {
+        try { parsedActions = JSON.parse(actions); } catch {}
+      }
+      
+      if (typeof parsedActions === 'object') {
+        if (parsedActions.blockMessage) {
+          options.actions.push({ type: 1 });
+        }
+        if (parsedActions.sendAlertMessage) {
+          options.actions.push({ type: 2, metadata: { channelId: parsedActions.alertChannelId || null } });
+        }
+        if (parsedActions.timeout) {
+          options.actions.push({ type: 3, metadata: { durationSeconds: parsedActions.timeoutDuration || 60 } });
+        }
+      }
+      
+      if (options.triggerType === 1) {
+        options.triggerMetadata = { keywordFilter: parsedActions.keywords || [] };
+      } else if (options.triggerType === 4) {
+        options.triggerMetadata = {
+          presets: (parsedActions.presets || ['profanity']).map((p: string) => presetTypeMap[p.toLowerCase()] || 1),
+        };
+      } else if (options.triggerType === 5) {
+        options.triggerMetadata = { mentionTotalLimit: parsedActions.mentionLimit || 10 };
+      }
+      
+      if (options.actions.length === 0) {
+        options.actions.push({ type: 1 });
+      }
+      
+      const rule = await guild.autoModerationRules.create(options);
+      return String(rule.id);
+    } catch (error) {
+      throw new Error(`createAutoModRule: Falha ao criar regra - ${error}`);
+    }
+  }
+
+  public async getAutoModRules(guildId: string): Promise<any[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const rules = await guild.autoModerationRules.fetch().catch(() => guild.autoModerationRules.cache);
+      
+      return Array.from(rules.values()).map((rule: any) => ({
+        id: String(rule.id),
+        name: String(rule.name),
+        creatorId: String(rule.creatorId),
+        eventType: rule.eventType,
+        triggerType: rule.triggerType,
+        enabled: rule.enabled,
+        exemptRoles: rule.exemptRoles?.map(String) || [],
+        exemptChannels: rule.exemptChannels?.map(String) || [],
+        actions: rule.actions || [],
+      }));
+    } catch (error) {
+      throw new Error(`getAutoModRules: Falha ao buscar regras de AutoMod`);
+    }
+  }
+
+  public async deleteAutoModRule(guildId: string, ruleId: string): Promise<void> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const rule = await guild.autoModerationRules.fetch(String(ruleId));
+      
+      if (!rule) {
+        throw new Error('Regra não encontrada');
+      }
+      
+      await rule.delete();
+    } catch (error) {
+      throw new Error(`deleteAutoModRule: Falha ao deletar regra ${ruleId}`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - MESSAGES & POLLS ====================
+
+  public async suppressEmbeds(channelId: string, messageId: string, suppress: boolean = true): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const message = await channel.messages.fetch(messageId);
+      await message.edit({ flags: suppress ? [MessageFlags.SuppressEmbeds] : [] });
+    } catch (error) {
+      throw new Error(`suppressEmbeds: Falha ao suprimir embeds da mensagem ${messageId}`);
+    }
+  }
+
+  public async getMessages(channelId: string, limit: number = 50): Promise<any[]> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const messages = await channel.messages.fetch({ limit: Math.min(limit, 100) });
+      return messages.map((m: any) => ({
+        id: m.id,
+        content: m.content,
+        authorId: m.author.id,
+        authorUsername: m.author.username,
+        createdTimestamp: m.createdTimestamp,
+        attachments: m.attachments.map((a: any) => ({ url: a.url, name: a.name })),
+      }));
+    } catch (error) {
+      throw new Error(`getMessages: Falha ao buscar mensagens do canal ${channelId}`);
+    }
+  }
+
+  public async getPinnedMessages(channelId: string): Promise<any[]> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const pinned = await channel.messages.fetchPinned();
+      return pinned.map((m: any) => ({
+        id: m.id,
+        content: m.content,
+        authorId: m.author.id,
+        createdTimestamp: m.createdTimestamp,
+      }));
+    } catch (error) {
+      throw new Error(`getPinnedMessages: Falha ao buscar mensagens fixadas`);
+    }
+  }
+
+  public async deleteMessages(channelId: string, messageIds: string[]): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      if (messageIds.length === 1 && messageIds[0]) {
+        await channel.messages.delete(messageIds[0]);
+      } else if (messageIds.length > 1) {
+        await channel.bulkDelete(messageIds.filter(Boolean).slice(0, 100), true);
+      }
+    } catch (error) {
+      throw new Error(`deleteMessages: Falha ao deletar mensagens`);
+    }
+  }
+
+  public async searchMessages(channelId: string, query: string, limit: number = 25): Promise<any[]> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const messages = await channel.messages.fetch({ limit: 100 });
+      const filtered = messages.filter((m: any) => 
+        m.content.toLowerCase().includes(query.toLowerCase())
+      ).first(Math.min(limit, 100));
+      return filtered.map((m: any) => ({
+        id: m.id,
+        content: m.content,
+        authorId: m.author.id,
+        createdTimestamp: m.createdTimestamp,
+      }));
+    } catch (error) {
+      throw new Error(`searchMessages: Falha ao buscar mensagens`);
+    }
+  }
+
+  public async removeUserReaction(channelId: string, messageId: string, emoji: string, userId: string): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const message = await channel.messages.fetch(messageId);
+      const reaction = message.reactions.cache.find((r: any) => r.emoji.name === emoji || r.emoji.id === emoji);
+      if (reaction) {
+        await reaction.users.remove(userId);
+      }
+    } catch (error) {
+      throw new Error(`removeUserReaction: Falha ao remover reação`);
+    }
+  }
+
+  public async getPollResult(channelId: string, messageId: string): Promise<any> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const message = await channel.messages.fetch(messageId);
+      if (!(message as any).poll) {
+        throw new Error('Mensagem não contém enquete');
+      }
+      return {
+        question: (message as any).poll.question.text,
+        answers: (message as any).poll.answers.map((a: any) => ({
+          id: a.answerId,
+          text: a.text,
+          voteCount: a.voteCount || 0,
+        })),
+        expiresAt: (message as any).poll.expiresAt,
+        allowMultiselect: (message as any).poll.allowMultiselect,
+      };
+    } catch (error) {
+      throw new Error(`getPollResult: Falha ao obter resultado da enquete`);
+    }
+  }
+
+  public async getPollVoters(channelId: string, messageId: string, answerId: string): Promise<any[]> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const message = await channel.messages.fetch(messageId);
+      if (!(message as any).poll) {
+        throw new Error('Mensagem não contém enquete');
+      }
+      const answer = (message as any).poll.answers.find((a: any) => String(a.answerId) === String(answerId));
+      if (!answer) {
+        throw new Error('Resposta não encontrada');
+      }
+      const voters = await answer.fetchVoters();
+      return voters.map((user: any) => ({
+        id: user.id,
+        username: user.username,
+        discriminator: user.discriminator,
+      }));
+    } catch (error) {
+      throw new Error(`getPollVoters: Falha ao obter votantes`);
+    }
+  }
+
+  public async endPoll(channelId: string, messageId: string): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const message = await channel.messages.fetch(messageId);
+      if ((message as any).poll) {
+        await (message as any).poll.end();
+      }
+    } catch (error) {
+      throw new Error(`endPoll: Falha ao encerrar enquete`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - THREADS ====================
+
+  public async joinThread(threadId: string): Promise<void> {
+    try {
+      const thread = await this.discord.channels.fetch(threadId) as ThreadChannel;
+      await thread.join();
+    } catch (error) {
+      throw new Error(`joinThread: Falha ao entrar na thread ${threadId}`);
+    }
+  }
+
+  public async leaveThread(threadId: string): Promise<void> {
+    try {
+      const thread = await this.discord.channels.fetch(threadId) as ThreadChannel;
+      await thread.leave();
+    } catch (error) {
+      throw new Error(`leaveThread: Falha ao sair da thread ${threadId}`);
+    }
+  }
+
+  public async getThreadMembers(threadId: string): Promise<any[]> {
+    try {
+      const thread = await this.discord.channels.fetch(threadId) as ThreadChannel;
+      const members = await thread.members.fetch();
+      return members.map((m: any) => ({
+        id: m.id,
+        userId: m.userId,
+        joinedTimestamp: m.joinTimestamp,
+      }));
+    } catch (error) {
+      throw new Error(`getThreadMembers: Falha ao listar membros da thread`);
+    }
+  }
+
+  public async getActiveThreads(guildId: string): Promise<any[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const threads = await guild.channels.fetchActiveThreads();
+      return threads.threads.map((t: any) => ({
+        id: t.id,
+        name: t.name,
+        parentId: t.parentId,
+        ownerId: t.ownerId,
+        messageCount: t.messageCount,
+        memberCount: t.memberCount,
+        archived: t.archived,
+        createdTimestamp: t.createdTimestamp,
+      }));
+    } catch (error) {
+      throw new Error(`getActiveThreads: Falha ao listar threads ativas`);
+    }
+  }
+
+  public async getArchivedThreads(channelId: string, type: string = 'public'): Promise<any[]> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      const archived = type === 'private' 
+        ? await channel.threads.fetchArchived({ type: 'private' })
+        : await channel.threads.fetchArchived({ type: 'public' });
+      return archived.threads.map((t: any) => ({
+        id: t.id,
+        name: t.name,
+        parentId: t.parentId,
+        ownerId: t.ownerId,
+        archived: t.archived,
+        archiveTimestamp: t.archiveTimestamp,
+      }));
+    } catch (error) {
+      throw new Error(`getArchivedThreads: Falha ao listar threads arquivadas`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - CHANNELS ====================
+
+  public async getChannelData(channelId: string): Promise<any> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId);
+      if (!channel) throw new Error('Canal não encontrado');
+      return {
+        id: channel.id,
+        name: (channel as any).name || null,
+        type: channel.type,
+        parentId: (channel as any).parentId || null,
+        position: (channel as any).position || null,
+        topic: (channel as any).topic || null,
+        nsfw: (channel as any).nsfw || false,
+        rateLimitPerUser: (channel as any).rateLimitPerUser || 0,
+        bitrate: (channel as any).bitrate || null,
+        userLimit: (channel as any).userLimit || null,
+        createdTimestamp: channel.createdTimestamp,
+      };
+    } catch (error) {
+      throw new Error(`getChannelData: Falha ao obter dados do canal ${channelId}`);
+    }
+  }
+
+  public async modifyVoiceChannel(channelId: string, options: any): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as VoiceChannel;
+      await channel.edit(options);
+    } catch (error) {
+      throw new Error(`modifyVoiceChannel: Falha ao modificar canal de voz`);
+    }
+  }
+
+  public async deleteChannelPermissions(channelId: string, targetId: string): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as TextChannel;
+      await channel.permissionOverwrites.delete(targetId);
+    } catch (error) {
+      throw new Error(`deleteChannelPermissions: Falha ao deletar permissões`);
+    }
+  }
+
+  public async followChannel(newsChannelId: string, targetChannelId: string): Promise<string> {
+    try {
+      const newsChannel = await this.discord.channels.fetch(newsChannelId) as NewsChannel;
+      const webhook = await newsChannel.addFollower(targetChannelId);
+      return webhook.id;
+    } catch (error) {
+      throw new Error(`followChannel: Falha ao seguir canal de anúncios`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - FORUMS ====================
+
+  public async startForumPost(forumId: string, name: string, message: any, tags: string[] = []): Promise<string> {
+    try {
+      const forum = await this.discord.channels.fetch(forumId) as ForumChannel;
+      const thread = await forum.threads.create({
+        name,
+        message: typeof message === 'string' ? { content: message } : message,
+        appliedTags: tags,
+      });
+      return thread.id;
+    } catch (error) {
+      throw new Error(`startForumPost: Falha ao criar post no fórum`);
+    }
+  }
+
+  public async getForumTags(forumId: string): Promise<any[]> {
+    try {
+      const forum = await this.discord.channels.fetch(forumId) as ForumChannel;
+      return forum.availableTags.map((tag: any) => ({
+        id: tag.id,
+        name: tag.name,
+        moderated: tag.moderated,
+        emoji: tag.emoji ? { id: tag.emoji.id, name: tag.emoji.name } : null,
+      }));
+    } catch (error) {
+      throw new Error(`getForumTags: Falha ao listar tags do fórum`);
+    }
+  }
+
+  public async addForumTag(forumId: string, name: string, emoji?: string): Promise<string> {
+    try {
+      const forum = await this.discord.channels.fetch(forumId) as ForumChannel;
+      const tags = [...forum.availableTags];
+      const newTag: any = { name };
+      if (emoji) {
+        newTag.emoji = { name: emoji };
+      }
+      tags.push(newTag);
+      await forum.edit({ availableTags: tags });
+      const updatedForum = await this.discord.channels.fetch(forumId) as ForumChannel;
+      const createdTag = updatedForum.availableTags[updatedForum.availableTags.length - 1];
+      return createdTag?.id || '';
+    } catch (error) {
+      throw new Error(`addForumTag: Falha ao adicionar tag ao fórum`);
+    }
+  }
+
+  public async deleteForumTag(forumId: string, tagId: string): Promise<void> {
+    try {
+      const forum = await this.discord.channels.fetch(forumId) as ForumChannel;
+      const tags = forum.availableTags.filter((t: any) => t.id !== tagId);
+      await forum.edit({ availableTags: tags });
+    } catch (error) {
+      throw new Error(`deleteForumTag: Falha ao deletar tag do fórum`);
+    }
+  }
+
+  public async setPostTags(threadId: string, tagIds: string[]): Promise<void> {
+    try {
+      const thread = await this.discord.channels.fetch(threadId) as ThreadChannel;
+      await thread.setAppliedTags(tagIds);
+    } catch (error) {
+      throw new Error(`setPostTags: Falha ao definir tags do post`);
+    }
+  }
+
+  public async modifyForum(forumId: string, options: any): Promise<void> {
+    try {
+      const forum = await this.discord.channels.fetch(forumId) as ForumChannel;
+      await forum.edit(options);
+    } catch (error) {
+      throw new Error(`modifyForum: Falha ao modificar fórum`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - STAGE ====================
+
+  public async startStage(channelId: string, topic: string): Promise<string> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as StageChannel;
+      const instance = await channel.createStageInstance({ topic });
+      return instance.id;
+    } catch (error) {
+      throw new Error(`startStage: Falha ao iniciar Stage`);
+    }
+  }
+
+  public async endStage(channelId: string): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as StageChannel;
+      if (channel.stageInstance) {
+        await channel.stageInstance.delete();
+      }
+    } catch (error) {
+      throw new Error(`endStage: Falha ao encerrar Stage`);
+    }
+  }
+
+  public async setStageTopic(channelId: string, topic: string): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as StageChannel;
+      if (channel.stageInstance) {
+        await channel.stageInstance.setTopic(topic);
+      }
+    } catch (error) {
+      throw new Error(`setStageTopic: Falha ao definir tópico do Stage`);
+    }
+  }
+
+  public async inviteToSpeak(channelId: string, userId: string): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as StageChannel;
+      const guild = channel.guild;
+      const member = await guild.members.fetch(userId);
+      await member.voice.setSuppressed(false);
+    } catch (error) {
+      throw new Error(`inviteToSpeak: Falha ao convidar para falar`);
+    }
+  }
+
+  public async setVoiceStatus(channelId: string, status: string): Promise<void> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId);
+      if (channel && 'setVoiceStatus' in channel && typeof channel.setVoiceStatus === 'function') {
+        await (channel as any).setVoiceStatus(status);
+      }
+    } catch (error) {
+      throw new Error(`setVoiceStatus: Falha ao definir status do canal de voz`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - VOICE ====================
+
+  public async getVoiceMembers(channelId: string): Promise<any[]> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as VoiceChannel;
+      return channel.members.map((m: any) => ({
+        id: m.id,
+        username: m.user.username,
+        deaf: m.voice.deaf,
+        mute: m.voice.mute,
+        selfDeaf: m.voice.selfDeaf,
+        selfMute: m.voice.selfMute,
+        serverDeaf: m.voice.serverDeaf,
+        serverMute: m.voice.serverMute,
+      }));
+    } catch (error) {
+      throw new Error(`getVoiceMembers: Falha ao listar membros do canal de voz`);
+    }
+  }
+
+  public async getVoiceUserCount(channelId: string): Promise<number> {
+    try {
+      const channel = await this.discord.channels.fetch(channelId) as VoiceChannel;
+      return channel.members.size;
+    } catch (error) {
+      throw new Error(`getVoiceUserCount: Falha ao contar usuários no voz`);
+    }
+  }
+
+  // ==================== NEW FUNCTIONS - SOUNDBOARD ====================
+
+  public async getSoundboardSounds(guildId: string): Promise<any[]> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const sounds = await guild.soundboards.fetch();
+      return sounds.map((s: any) => ({
+        id: s.soundId,
+        name: s.name,
+        volume: s.volume,
+        emoji: s.emoji ? { id: s.emoji.id, name: s.emoji.name } : null,
+        available: s.available,
+      }));
+    } catch (error) {
+      return []; // Soundboard é novo, pode não estar disponível
+    }
+  }
+
+  public async addSoundboardSound(guildId: string, name: string, sound: any): Promise<string> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      const created = await guild.soundboards.create({ name, sound });
+      return created.soundId;
+    } catch (error) {
+      throw new Error(`addSoundboardSound: Falha ao adicionar som ao soundboard`);
+    }
+  }
+
+  public async deleteSoundboardSound(guildId: string, soundId: string): Promise<void> {
+    try {
+      const guild = await this.resolveGuild(guildId);
+      await guild.soundboards.delete(soundId);
+    } catch (error) {
+      throw new Error(`deleteSoundboardSound: Falha ao deletar som do soundboard`);
+    }
   }
 }
