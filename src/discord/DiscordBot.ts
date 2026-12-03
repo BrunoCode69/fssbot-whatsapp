@@ -2059,6 +2059,14 @@ export default class DiscordBot extends BotEvents implements IBot {
     return Array.from(this.discord.guilds.cache.keys()).map(String);
   }
 
+  public async getBotMemberCount(): Promise<number> {
+    let total = 0;
+    for (const guild of this.discord.guilds.cache.values()) {
+      total += Math.max(0, Number(guild?.memberCount ?? 0) || 0);
+    }
+    return total;
+  }
+
   // ==================== NEW FUNCTIONS - PERMISSIONS ====================
 
   public async getUserPermissions(guildId: string, userId: string): Promise<string[]> {

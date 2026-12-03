@@ -434,4 +434,17 @@ describe('DiscordIntents e buildDiscordPayload', () => {
     expect(await bot.getServerRoles("g_1")).toEqual(["r_managed", "r_vip", "r_mod", "r_high"]);
     expect(await bot.getServerRoles("g_1", "deletable")).toEqual(["r_vip", "r_mod"]);
   });
+
+  test("soma o total de membros de todos os servidores do bot com getBotMemberCount", async () => {
+    const bot = new DiscordBot({ intents: ["Guilds"] });
+    const fakeGuilds = new Map([
+      ["g1", { id: "g1", memberCount: 120 }],
+      ["g2", { id: "g2", memberCount: 35 }],
+      ["g3", { id: "g3", memberCount: undefined }],
+    ]);
+    Object.defineProperty(bot.discord.guilds, "cache", { value: fakeGuilds, configurable: true });
+
+    expect(await bot.getBotServers()).toEqual(["g1", "g2", "g3"]);
+    expect(await bot.getBotMemberCount()).toBe(155);
+  });
 });
